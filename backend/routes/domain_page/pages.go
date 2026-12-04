@@ -11,12 +11,12 @@ import (
 )
 
 type pageUpdate struct {
-	Name string `json:"name"`
+	Slug string `json:"slug"`
 	pages.Update
 }
 
 type pageTarget struct {
-	Name string `json:"name"`
+	Slug string `json:"slug"`
 }
 
 func PagesRouter(r fiber.Router) {
@@ -39,12 +39,12 @@ func pageError(c fiber.Ctx, status int, code string) error {
 
 func pageResult(c fiber.Ctx, err error) error {
 	switch {
-	case errors.Is(err, pages.ErrInvalidName):
-		return pageError(c, fiber.StatusBadRequest, "invalid_name")
+	case errors.Is(err, pages.ErrInvalidSlug):
+		return pageError(c, fiber.StatusBadRequest, "invalid_slug")
 	case errors.Is(err, pages.ErrInvalidInput):
 		return pageError(c, fiber.StatusBadRequest, "invalid_input")
-	case errors.Is(err, pages.ErrNameTaken):
-		return pageError(c, fiber.StatusConflict, "name_taken")
+	case errors.Is(err, pages.ErrSlugTaken):
+		return pageError(c, fiber.StatusConflict, "slug_taken")
 	case errors.Is(err, pages.ErrSourceNotFound):
 		return pageError(c, fiber.StatusUnprocessableEntity, "source_not_found")
 	case errors.Is(err, pages.ErrNotFound):
@@ -65,7 +65,7 @@ func listPages(c fiber.Ctx) error {
 }
 
 func checkPage(c fiber.Ctx) error {
-	return c.JSON(pages.Check(c.Query("name")))
+	return c.JSON(pages.Check(c.Query("slug")))
 }
 
 func newPage(c fiber.Ctx) error {
@@ -88,7 +88,7 @@ func updatePage(c fiber.Ctx) error {
 		return pageError(c, fiber.StatusBadRequest, "invalid_body")
 	}
 
-	page, err := pages.Edit(pageOwner(c), body.Name, body.Update)
+	page, err := pages.Edit(pageOwner(c), body.Slug, body.Update)
 	if err != nil {
 		return pageResult(c, err)
 	}
@@ -102,7 +102,7 @@ func deletePage(c fiber.Ctx) error {
 		return pageError(c, fiber.StatusBadRequest, "invalid_body")
 	}
 
-	if err := pages.Delete(pageOwner(c), body.Name); err != nil {
+	if err := pages.Delete(pageOwner(c), body.Slug); err != nil {
 		return pageResult(c, err)
 	}
 

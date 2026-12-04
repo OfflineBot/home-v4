@@ -40,24 +40,24 @@ func PagesHTTP(c fiber.Ctx) error {
 	}
 
 	trimmed := strings.TrimPrefix(c.Path(), base)
-	name, rest, hasSlash := strings.Cut(trimmed, "/")
-	if name == "" {
+	slug, rest, hasSlash := strings.Cut(trimmed, "/")
+	if slug == "" {
 		return c.Status(fiber.StatusNotFound).SendString("Page not found\n")
 	}
 	if !hasSlash {
-		target := base + name + "/"
+		target := base + slug + "/"
 		if query := string(c.Request().URI().QueryString()); query != "" {
 			target += "?" + query
 		}
 		return c.Redirect().Status(fiber.StatusMovedPermanently).To(target)
 	}
 
-	asset, err := pages.Resolve(name, rest)
+	asset, err := pages.Resolve(slug, rest)
 	switch {
 	case errors.Is(err, pages.ErrNotFound):
 		return c.Status(fiber.StatusNotFound).SendString("Page not found\n")
 	case err != nil:
-		slog.Warn("pages: serving failed", "page", name, "err", err)
+		slog.Warn("pages: serving failed", "page", slug, "err", err)
 		return c.Status(fiber.StatusInternalServerError).SendString("Internal error\n")
 	}
 

@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { requireToken } from "../lib/session";
 
 const base = "/api/pages";
-const fields = ["title", "source", "project", "repo", "ref", "folder"] as const;
+const fields = ["new_slug", "name", "source", "project", "repo", "ref", "folder"] as const;
 
 async function relay(res: Response) {
   const text = await res.text();
@@ -20,14 +20,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
   return relay(
-    await api(`${base}/check?${new URLSearchParams({ name: url.searchParams.get("name") ?? "" })}`, {
+    await api(`${base}/check?${new URLSearchParams({ slug: url.searchParams.get("slug") ?? "" })}`, {
       headers: { Authorization: `Bearer ${token}` },
     }),
   );
 }
 
 function clean(body: Record<string, unknown>) {
-  const out: Record<string, unknown> = { name: typeof body.name === "string" ? body.name : "" };
+  const out: Record<string, unknown> = { slug: typeof body.slug === "string" ? body.slug : "" };
   for (const field of fields) if (typeof body[field] === "string") out[field] = body[field];
   if (typeof body.spa === "boolean") out.spa = body.spa;
   if (typeof body.enabled === "boolean") out.enabled = body.enabled;
@@ -44,7 +44,7 @@ export async function action({ request }: Route.ActionArgs) {
     await api(`${base}${path}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(path === "/delete" ? { name: clean(body).name } : clean(body)),
+      body: JSON.stringify(path === "/delete" ? { slug: clean(body).slug } : clean(body)),
     }),
   );
 }

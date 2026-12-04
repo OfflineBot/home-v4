@@ -18,8 +18,8 @@ type Repo = {
 };
 
 type SitePage = {
+  slug: string;
   name: string;
-  title: string;
   owner: string;
   path: string;
   url?: string;
@@ -179,7 +179,7 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
             <ul className="flex flex-col gap-3">
               {pages.map((page) => (
                 <li
-                  key={page.name}
+                  key={page.slug}
                   style={accentVars("lavender")}
                   className="flex items-start gap-3"
                 >
@@ -194,7 +194,7 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
                       rel="noreferrer"
                       className="block truncate text-sm text-ui-fg hover:underline"
                     >
-                      {page.title || page.name}
+                      {page.name || page.slug}
                     </a>
                     <p className="truncate text-xs text-ui-fg-muted">
                       {page.url || page.path}

@@ -21,8 +21,8 @@ type Repo struct {
 }
 
 type Page struct {
+	Slug      string `json:"slug"`
 	Name      string `json:"name"`
-	Title     string `json:"title"`
 	Owner     string `json:"owner"`
 	Path      string `json:"path"`
 	URL       string `json:"url,omitempty"`
@@ -77,11 +77,11 @@ func Load() (*Listing, error) {
 
 	for i := range sites {
 		listing.Pages = append(listing.Pages, Page{
+			Slug:      sites[i].Slug,
 			Name:      sites[i].Name,
-			Title:     sites[i].Title,
 			Owner:     sites[i].OwnerName,
-			Path:      "/" + sites[i].Name + "/",
-			URL:       pages.URL(sites[i].Name),
+			Path:      "/" + sites[i].Slug + "/",
+			URL:       pages.URL(sites[i].Slug),
 			UpdatedAt: sites[i].UpdatedAt,
 		})
 	}

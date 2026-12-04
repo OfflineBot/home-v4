@@ -13,7 +13,7 @@ import { Toast } from "../components/toast";
 import { api } from "../lib/api";
 import { listProjects } from "../lib/git.server";
 import { navColor } from "../lib/nav";
-import { pageLink, pagesApi, sourceLabel, type SitePage } from "../lib/pages";
+import { pageLink, pageTitle, pagesApi, sourceLabel, type SitePage } from "../lib/pages";
 import { requireToken } from "../lib/session";
 
 export function meta() {
@@ -54,9 +54,9 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
   }
 
   async function toggle(page: SitePage) {
-    setToggling(page.name);
+    setToggling(page.slug);
     try {
-      await pagesApi.setEnabled(page.name, !page.enabled);
+      await pagesApi.setEnabled(page.slug, !page.enabled);
       void revalidator.revalidate();
     } catch (error) {
       fail(error);
@@ -68,7 +68,7 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
   async function remove(page: SitePage) {
     setBusy(true);
     try {
-      await pagesApi.remove(page.name);
+      await pagesApi.remove(page.slug);
       setRemoving(null);
       void revalidator.revalidate();
     } catch (error) {
@@ -119,7 +119,7 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
               const badge = statusBadge[page.status] ?? statusBadge.disabled;
               const link = pageLink(page);
               return (
-                <li key={page.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ui-border-soft/60 px-4 py-3 last:border-b-0 sm:flex-nowrap">
+                <li key={page.slug} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ui-border-soft/60 px-4 py-3 last:border-b-0 sm:flex-nowrap">
                   <span
                     className={`grid size-10 shrink-0 place-items-center rounded-xl ${
                       page.status === "ok"
@@ -133,7 +133,7 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-ui-fg">{page.title || page.name}</span>
+                      <span className="truncate text-sm font-semibold text-ui-fg">{pageTitle(page)}</span>
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                       {page.spa && <Badge>SPA</Badge>}
                     </div>
@@ -163,14 +163,14 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
                   <div className="flex shrink-0 items-center gap-2">
                     <PowerSwitch
                       on={page.enabled}
-                      label={`${page.name} enabled`}
-                      disabled={toggling === page.name}
+                      label={`${pageTitle(page)} enabled`}
+                      disabled={toggling === page.slug}
                       onChange={() => void toggle(page)}
                     />
                     <button
                       type="button"
                       onClick={() => setEditing(page)}
-                      aria-label={`Edit ${page.name}`}
+                      aria-label={`Edit ${pageTitle(page)}`}
                       className="grid size-8 cursor-pointer place-items-center rounded-md text-ui-fg-muted outline-none hover:bg-ui-hover hover:text-ui-fg focus-visible:ring-2 focus-visible:ring-ui-ring"
                     >
                       <Icon name="edit" className="size-4" />
@@ -178,7 +178,7 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
                     <button
                       type="button"
                       onClick={() => setRemoving(page)}
-                      aria-label={`Delete ${page.name}`}
+                      aria-label={`Delete ${pageTitle(page)}`}
                       className="grid size-8 cursor-pointer place-items-center rounded-md text-ui-fg-muted outline-none hover:bg-[color-mix(in_oklab,var(--ui-danger)_12%,transparent)] hover:text-ui-danger focus-visible:ring-2 focus-visible:ring-ui-ring"
                     >
                       <Icon name="trash" className="size-4" />
@@ -206,7 +206,7 @@ export default function Pages({ loaderData }: Route.ComponentProps) {
         {removing && (
           <div className="flex flex-col gap-4">
             <p className="text-sm text-ui-fg">
-              <strong className="font-semibold">{removing.title || removing.name}</strong> goes offline immediately. The source in{" "}
+              <strong className="font-semibold">{pageTitle(removing)}</strong> goes offline immediately. The source in{" "}
               {removing.source === "git" ? "Git" : "Files"} stays untouched.
             </p>
             <div className="flex justify-end gap-2">

@@ -52,6 +52,10 @@ func Setup() error {
 	}
 	auth.OnDelete(files.ArchiveUser)
 
+	if err := pages.Setup(); err != nil {
+		return fmt.Errorf("Pages setup failed with error: %w", err)
+	}
+
 	if err := git.Setup(); err != nil {
 		return fmt.Errorf("Git setup failed with error: %w", err)
 	}

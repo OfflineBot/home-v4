@@ -6,8 +6,8 @@ type Page struct {
 	ID        int64
 	OwnerID   int64
 	OwnerName string
+	Slug      string
 	Name      string
-	Title     string
 	Source    string
 	RepoID    *int64
 	Project   *string
@@ -20,7 +20,7 @@ type Page struct {
 	UpdatedAt string
 }
 
-const pageColumns = `pg.id, pg.owner_id, u.name, pg.name, pg.title, pg.source, pg.repo_id, gp.name, gr.name,
+const pageColumns = `pg.id, pg.owner_id, u.name, pg.slug, pg.name, pg.source, pg.repo_id, gp.name, gr.name,
 	pg.ref, pg.folder, pg.spa, pg.enabled, pg.created_at, pg.updated_at`
 
 const pageJoin = `FROM pages pg
@@ -30,19 +30,19 @@ const pageJoin = `FROM pages pg
 
 func CreatePage(conn *sql.DB, p Page) error {
 	_, err := conn.Exec(`
-		INSERT INTO pages (owner_id, name, title, source, repo_id, ref, folder, spa, enabled)
+		INSERT INTO pages (owner_id, slug, name, source, repo_id, ref, folder, spa, enabled)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.OwnerID, p.Name, p.Title, p.Source, p.RepoID, p.Ref, p.Folder, p.SPA, p.Enabled,
+		p.OwnerID, p.Slug, p.Name, p.Source, p.RepoID, p.Ref, p.Folder, p.SPA, p.Enabled,
 	)
 	return err
 }
 
 func UpdatePage(conn *sql.DB, p Page) error {
 	result, err := conn.Exec(`
-		UPDATE pages SET title = ?, source = ?, repo_id = ?, ref = ?, folder = ?, spa = ?, enabled = ?,
-			updated_at = datetime('now')
+		UPDATE pages SET slug = ?, name = ?, source = ?, repo_id = ?, ref = ?, folder = ?, spa = ?,
+			enabled = ?, updated_at = datetime('now')
 		WHERE id = ? AND owner_id = ?`,
-		p.Title, p.Source, p.RepoID, p.Ref, p.Folder, p.SPA, p.Enabled, p.ID, p.OwnerID,
+		p.Slug, p.Name, p.Source, p.RepoID, p.Ref, p.Folder, p.SPA, p.Enabled, p.ID, p.OwnerID,
 	)
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func UpdatePage(conn *sql.DB, p Page) error {
 }
 
 func PagesByOwner(conn *sql.DB, ownerID int64) ([]Page, error) {
-	rows, err := conn.Query("SELECT "+pageColumns+" "+pageJoin+" WHERE pg.owner_id = ? ORDER BY pg.name", ownerID)
+	rows, err := conn.Query("SELECT "+pageColumns+" "+pageJoin+" WHERE pg.owner_id = ? ORDER BY pg.slug", ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -70,8 +70,8 @@ func PagesByOwner(conn *sql.DB, ownerID int64) ([]Page, error) {
 	return pages, rows.Err()
 }
 
-func PageByName(conn *sql.DB, name string) (*Page, error) {
-	return scanPage(conn.QueryRow("SELECT "+pageColumns+" "+pageJoin+" WHERE pg.name = ?", name))
+func PageBySlug(conn *sql.DB, slug string) (*Page, error) {
+	return scanPage(conn.QueryRow("SELECT "+pageColumns+" "+pageJoin+" WHERE pg.slug = ?", slug))
 }
 
 func DeletePage(conn *sql.DB, ownerID, id int64) error {
@@ -89,7 +89,7 @@ func GitRepoByID(conn *sql.DB, id int64) (*GitRepo, error) {
 
 func scanPage(row rowScanner) (*Page, error) {
 	var p Page
-	err := row.Scan(&p.ID, &p.OwnerID, &p.OwnerName, &p.Name, &p.Title, &p.Source, &p.RepoID, &p.Project, &p.Repo,
+	err := row.Scan(&p.ID, &p.OwnerID, &p.OwnerName, &p.Slug, &p.Name, &p.Source, &p.RepoID, &p.Project, &p.Repo,
 		&p.Ref, &p.Folder, &p.SPA, &p.Enabled, &p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
 		return nil, err

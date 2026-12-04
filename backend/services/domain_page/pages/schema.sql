@@ -1,8 +1,8 @@
 CREATE TABLE IF NOT EXISTS pages (
 	id         INTEGER PRIMARY KEY,
 	owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-	name       TEXT    NOT NULL COLLATE NOCASE UNIQUE,
-	title      TEXT    NOT NULL DEFAULT '',
+	slug       TEXT    NOT NULL COLLATE NOCASE UNIQUE,
+	name       TEXT    NOT NULL DEFAULT '',
 	source     TEXT    NOT NULL CHECK (source IN ('git', 'files')),
 	repo_id    INTEGER REFERENCES git_repos(id) ON DELETE SET NULL,
 	ref        TEXT    NOT NULL DEFAULT '',

@@ -8,7 +8,7 @@ import { fromPicked, fromZip, hasIndex, uploadSite, type SiteFile } from "./site
 import { FilesError, filesApi } from "../../lib/files";
 import { formatBytes } from "../../lib/format";
 import type { Project } from "../../lib/git";
-import { pageError, pageNameError, pagesApi, type PageInput, type SitePage } from "../../lib/pages";
+import { pageError, pageSlugError, pageTitle, pagesApi, type PageInput, type SitePage } from "../../lib/pages";
 
 type Check = { state: "idle" | "checking" | "ok" | "bad"; message: string };
 type Mode = "git" | "files" | "upload";
@@ -19,8 +19,8 @@ const sitesRoot = "/Sites";
 function initialInput(page: SitePage | null, projects: Project[]): PageInput {
   if (page) {
     return {
+      slug: page.slug,
       name: page.name,
-      title: page.title,
       source: page.source,
       project: page.project ?? "",
       repo: page.repo ?? "",
@@ -31,8 +31,8 @@ function initialInput(page: SitePage | null, projects: Project[]): PageInput {
   }
   const firstRepo = projects.flatMap((project) => project.repos)[0];
   return {
+    slug: "",
     name: "",
-    title: "",
     source: firstRepo ? "git" : "files",
     project: firstRepo?.project ?? "",
     repo: firstRepo?.name ?? "",
@@ -42,8 +42,8 @@ function initialInput(page: SitePage | null, projects: Project[]): PageInput {
   };
 }
 
-function siteFolder(name: string) {
-  return `${sitesRoot}/${name}`;
+function siteFolder(slug: string) {
+  return `${sitesRoot}/${slug}`;
 }
 
 async function folderExists(path: string) {
@@ -98,15 +98,15 @@ export function PageDialog({
   }, [open, page, projects]);
 
   useEffect(() => {
-    if (!open || editing) return;
-    const name = input.name.trim();
-    if (name === "") return setCheck({ state: "idle", message: "" });
-    const local = pageNameError(name);
+    if (!open) return;
+    const slug = input.slug.trim();
+    if (slug === "" || (editing && slug === page.slug)) return setCheck({ state: "idle", message: "" });
+    const local = pageSlugError(slug);
     if (local) return setCheck({ state: "bad", message: local });
     setCheck({ state: "checking", message: "" });
     const timer = window.setTimeout(() => {
       pagesApi
-        .check(name)
+        .check(slug)
         .then((result) => {
           if (!result) return setCheck({ state: "idle", message: "" });
           setCheck(result.available ? { state: "ok", message: "" } : { state: "bad", message: pageError(result.reason, 409) });
@@ -114,7 +114,7 @@ export function PageDialog({
         .catch(() => setCheck({ state: "idle", message: "" }));
     }, checkDelayMs);
     return () => window.clearTimeout(timer);
-  }, [open, editing, input.name]);
+  }, [open, editing, page, input.slug]);
 
   useEffect(() => {
     if (!open || mode !== "git" || !input.project || !input.repo) {
@@ -153,10 +153,10 @@ export function PageDialog({
 
   async function submit() {
     setError(null);
-    const name = editing ? page.name : input.name.trim();
+    const slug = input.slug.trim();
     const problem =
-      (!editing ? pageNameError(input.name) : null) ??
-      (!editing && check.state === "bad" ? check.message : null) ??
+      pageSlugError(input.slug) ??
+      (check.state === "bad" ? check.message : null) ??
       (mode === "git" && (!input.project || !input.repo) ? "Choose a repository." : null) ??
       (mode === "upload" && upload.length === 0 ? "Choose the files of the website." : null);
     if (problem) {
@@ -168,16 +168,16 @@ export function PageDialog({
     try {
       let values = input;
       if (mode === "upload") {
-        const folder = editing && page.source === "files" && page.folder.startsWith(`${sitesRoot}/`) ? page.folder : siteFolder(name);
+        const folder = editing && page.source === "files" && page.folder.startsWith(`${sitesRoot}/`) ? page.folder : siteFolder(slug);
         if (!editing && (await folderExists(folder))) {
-          throw new Error(`The folder ${folder} already exists in Files. Choose another name.`);
+          throw new Error(`The folder ${folder} already exists in Files. Choose another slug.`);
         }
         if (editing && (await folderExists(folder))) await filesApi.remove(folder);
         setProgress({ done: 0, loaded: 0, total: upload.reduce((sum, item) => sum + item.size, 0), count: upload.length });
         await uploadSite(folder, upload, (done, loaded, total) => setProgress({ done, loaded, total, count: upload.length }));
         values = { ...input, source: "files", folder };
       }
-      const saved = editing ? await pagesApi.update(page.name, values) : await pagesApi.create(values);
+      const saved = editing ? await pagesApi.update(page.slug, values) : await pagesApi.create(values);
       onSaved(saved);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Failed.");
@@ -197,7 +197,7 @@ export function PageDialog({
 
   return (
     <>
-      <Dialog open={open} title={editing ? `Edit ${page.name}` : "New page"} onClose={onClose}>
+      <Dialog open={open} title={editing ? `Edit ${pageTitle(page)}` : "New page"} onClose={onClose}>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -206,31 +206,32 @@ export function PageDialog({
           className="flex flex-col gap-4"
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name">
+            <Field label="Slug">
               <span className="relative block">
                 <input
-                  value={input.name}
-                  onChange={(event) => update({ name: event.target.value })}
-                  readOnly={editing}
+                  value={input.slug}
+                  onChange={(event) => update({ slug: event.target.value })}
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={64}
-                  className={`${inputClass} pr-9 font-mono ${editing ? "cursor-default opacity-70" : ""} ${check.state === "bad" ? "border-ui-danger!" : ""}`}
+                  className={`${inputClass} pr-9 font-mono ${check.state === "bad" ? "border-ui-danger!" : ""}`}
                 />
-                {!editing && (
-                  <span className="absolute top-1/2 right-2.5 -translate-y-1/2">
-                    {check.state === "checking" && <span className="block size-2 animate-pulse rounded-full bg-ui-fg-faint motion-reduce:animate-none" />}
-                    {check.state === "ok" && <Icon name="check" className="size-4 text-ctp-green" />}
-                    {check.state === "bad" && <Icon name="alert" className="size-4 text-ui-danger" />}
-                  </span>
-                )}
+                <span className="absolute top-1/2 right-2.5 -translate-y-1/2">
+                  {check.state === "checking" && <span className="block size-2 animate-pulse rounded-full bg-ui-fg-faint motion-reduce:animate-none" />}
+                  {check.state === "ok" && <Icon name="check" className="size-4 text-ctp-green" />}
+                  {check.state === "bad" && <Icon name="alert" className="size-4 text-ui-danger" />}
+                </span>
               </span>
-              {check.state === "bad" && <span className="text-xs text-ui-danger">{check.message}</span>}
+              {check.state === "bad" ? (
+                <span className="text-xs text-ui-danger">{check.message}</span>
+              ) : (
+                <span className="text-xs text-ui-fg-muted">The address: /page/{input.slug.trim() || "slug"}/</span>
+              )}
             </Field>
-            <Field label="Title">
+            <Field label="Name">
               <input
-                value={input.title}
-                onChange={(event) => update({ title: event.target.value })}
+                value={input.name}
+                onChange={(event) => update({ name: event.target.value })}
                 maxLength={120}
                 autoComplete="off"
                 className={inputClass}

@@ -29,8 +29,8 @@ type Owner struct {
 }
 
 type Input struct {
+	Slug    string `json:"slug"`
 	Name    string `json:"name"`
-	Title   string `json:"title"`
 	Source  string `json:"source"`
 	Project string `json:"project"`
 	Repo    string `json:"repo"`
@@ -40,7 +40,9 @@ type Input struct {
 }
 
 type Update struct {
-	Title   *string `json:"title"`
+	// the slug is the page's address, so a new one has to be free as well
+	Slug    *string `json:"new_slug"`
+	Name    *string `json:"name"`
 	Source  *string `json:"source"`
 	Project *string `json:"project"`
 	Repo    *string `json:"repo"`
@@ -51,8 +53,8 @@ type Update struct {
 }
 
 type View struct {
+	Slug      string `json:"slug"`
 	Name      string `json:"name"`
-	Title     string `json:"title"`
 	Source    string `json:"source"`
 	Project   string `json:"project,omitempty"`
 	Repo      string `json:"repo,omitempty"`
@@ -68,7 +70,7 @@ type View struct {
 }
 
 type Availability struct {
-	Name      string `json:"name"`
+	Slug      string `json:"slug"`
 	Available bool   `json:"available"`
 	Reason    string `json:"reason,omitempty"`
 }
@@ -87,7 +89,7 @@ const (
 	SourceGit      = "git"
 	SourceFiles    = "files"
 	baseURLEnv     = "PAGES_BASE_URL"
-	maxTitle       = 100
+	maxName        = 100
 	maxFolder      = 1024
 	indexFile      = "index.html"
 	notFoundFile   = "404.html"
@@ -98,25 +100,44 @@ const (
 	defaultType    = "application/octet-stream"
 )
 
-var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+var slugPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 var (
-	ErrInvalidName    = errors.New("invalid page name")
+	ErrInvalidSlug    = errors.New("invalid page slug")
 	ErrInvalidInput   = errors.New("invalid page input")
-	ErrNameTaken      = errors.New("page name already taken")
+	ErrSlugTaken      = errors.New("page slug already taken")
 	ErrNotFound       = errors.New("page not found")
 	ErrSourceNotFound = errors.New("page source not found")
 )
 
+// The two columns were called name and title, which said the opposite of what
+// they hold: the address is the slug, the label is the name. A schema file
+// cannot rename a column that is already there, so the old spelling is carried
+// over once.
+func Setup() error {
+	var old int
+	err := db.DB.QueryRow(
+		"SELECT count(*) FROM pragma_table_info('pages') WHERE name = 'title'",
+	).Scan(&old)
+	if err != nil || old == 0 {
+		return err
+	}
+
+	_, err = db.DB.Exec(`
+		ALTER TABLE pages RENAME COLUMN name TO slug;
+		ALTER TABLE pages RENAME COLUMN title TO name;`)
+	return err
+}
+
 func Check(raw string) Availability {
-	name := strings.TrimSpace(raw)
-	result := Availability{Name: name}
+	slug := strings.TrimSpace(raw)
+	result := Availability{Slug: slug}
 
 	switch {
-	case !validName(name):
+	case !validSlug(slug):
 		result.Reason = "invalid"
 	default:
-		if _, err := store.PageByName(db.DB, name); err == nil {
+		if _, err := store.PageBySlug(db.DB, slug); err == nil {
 			result.Reason = "taken"
 		} else {
 			result.Available = true
@@ -141,39 +162,46 @@ func List(owner Owner) ([]View, error) {
 }
 
 func Create(owner Owner, in Input) (*View, error) {
-	name := strings.TrimSpace(in.Name)
-	if !validName(name) {
-		return nil, ErrInvalidName
+	slug := strings.TrimSpace(in.Slug)
+	if !validSlug(slug) {
+		return nil, ErrInvalidSlug
 	}
 
-	page := store.Page{OwnerID: owner.ID, Name: name, Enabled: true, SPA: in.SPA}
+	page := store.Page{OwnerID: owner.ID, Slug: slug, Enabled: true, SPA: in.SPA}
 	if err := applySource(owner, &page, in.Source, in.Project, in.Repo, in.Ref, in.Folder); err != nil {
 		return nil, err
 	}
-	title, err := cleanTitle(in.Title)
+	name, err := cleanName(in.Name)
 	if err != nil {
 		return nil, err
 	}
-	page.Title = title
+	page.Name = name
 
 	if err := store.CreatePage(db.DB, page); err != nil {
 		if strings.Contains(err.Error(), uniqueFailure) {
-			return nil, ErrNameTaken
+			return nil, ErrSlugTaken
 		}
 		return nil, err
 	}
 
-	return byName(owner, name)
+	return bySlug(owner, slug)
 }
 
-func Edit(owner Owner, name string, in Update) (*View, error) {
-	page, err := ownPage(owner, name)
+func Edit(owner Owner, slug string, in Update) (*View, error) {
+	page, err := ownPage(owner, slug)
 	if err != nil {
 		return nil, err
 	}
 
-	if in.Title != nil {
-		if page.Title, err = cleanTitle(*in.Title); err != nil {
+	if in.Slug != nil {
+		wanted := strings.TrimSpace(*in.Slug)
+		if !validSlug(wanted) {
+			return nil, ErrInvalidSlug
+		}
+		page.Slug = wanted
+	}
+	if in.Name != nil {
+		if page.Name, err = cleanName(*in.Name); err != nil {
 			return nil, err
 		}
 	}
@@ -209,14 +237,17 @@ func Edit(owner Owner, name string, in Update) (*View, error) {
 	}
 
 	if err := store.UpdatePage(db.DB, *page); err != nil {
+		if strings.Contains(err.Error(), uniqueFailure) {
+			return nil, ErrSlugTaken
+		}
 		return nil, err
 	}
 
-	return byName(owner, page.Name)
+	return bySlug(owner, page.Slug)
 }
 
-func Delete(owner Owner, name string) error {
-	page, err := ownPage(owner, name)
+func Delete(owner Owner, slug string) error {
+	page, err := ownPage(owner, slug)
 	if err != nil {
 		return err
 	}
@@ -224,8 +255,8 @@ func Delete(owner Owner, name string) error {
 	return store.DeletePage(db.DB, owner.ID, page.ID)
 }
 
-func Resolve(name, rest string) (*Asset, error) {
-	page, err := store.PageByName(db.DB, name)
+func Resolve(slug, rest string) (*Asset, error) {
+	page, err := store.PageBySlug(db.DB, slug)
 	if err != nil || !page.Enabled {
 		return nil, ErrNotFound
 	}
@@ -343,8 +374,8 @@ func applySource(owner Owner, page *store.Page, source, project, repo, ref, fold
 	return nil
 }
 
-func ownPage(owner Owner, name string) (*store.Page, error) {
-	page, err := store.PageByName(db.DB, strings.TrimSpace(name))
+func ownPage(owner Owner, slug string) (*store.Page, error) {
+	page, err := store.PageBySlug(db.DB, strings.TrimSpace(slug))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -358,8 +389,8 @@ func ownPage(owner Owner, name string) (*store.Page, error) {
 	return page, nil
 }
 
-func byName(owner Owner, name string) (*View, error) {
-	page, err := ownPage(owner, name)
+func bySlug(owner Owner, slug string) (*View, error) {
+	page, err := ownPage(owner, slug)
 	if err != nil {
 		return nil, err
 	}
@@ -370,8 +401,8 @@ func byName(owner Owner, name string) (*View, error) {
 
 func view(p *store.Page) View {
 	v := View{
+		Slug:      p.Slug,
 		Name:      p.Name,
-		Title:     p.Title,
 		Source:    p.Source,
 		Project:   deref(p.Project),
 		Repo:      deref(p.Repo),
@@ -380,7 +411,7 @@ func view(p *store.Page) View {
 		SPA:       p.SPA,
 		Enabled:   p.Enabled,
 		Status:    statusOK,
-		Path:      "/" + p.Name + "/",
+		Path:      "/" + p.Slug + "/",
 		CreatedAt: p.CreatedAt,
 		UpdatedAt: p.UpdatedAt,
 	}
@@ -390,34 +421,33 @@ func view(p *store.Page) View {
 	if !p.Enabled {
 		v.Status = statusDisabled
 	}
-	v.URL = URL(p.Name)
+	v.URL = URL(p.Slug)
 
 	return v
 }
 
-// URL is where a page is served, empty while no public base is configured.
 // URL is where a page can be reached. With a pages host configured that is a
 // name of its own; without one the main host serves it under /page/.
-func URL(name string) string {
+func URL(slug string) string {
 	base := strings.TrimRight(os.Getenv(baseURLEnv), "/")
 	if base == "" {
-		return "/page/" + name + "/"
+		return "/page/" + slug + "/"
 	}
 
-	return base + "/" + name + "/"
+	return base + "/" + slug + "/"
 }
 
-func validName(name string) bool {
-	return namePattern.MatchString(name) && !strings.Contains(name, "..")
+func validSlug(slug string) bool {
+	return slugPattern.MatchString(slug) && !strings.Contains(slug, "..")
 }
 
-func cleanTitle(raw string) (string, error) {
-	title := strings.TrimSpace(raw)
-	if !utf8.ValidString(title) || utf8.RuneCountInString(title) > maxTitle || strings.ContainsAny(title, "\x00\n\r") {
+func cleanName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > maxName || strings.ContainsAny(name, "\x00\n\r") {
 		return "", ErrInvalidInput
 	}
 
-	return title, nil
+	return name, nil
 }
 
 func cleanFolder(raw string) (string, error) {

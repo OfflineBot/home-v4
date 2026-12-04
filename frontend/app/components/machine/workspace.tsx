@@ -52,6 +52,29 @@ type HostKeyAsk = {
 let tabCounter = 0;
 let askCounter = 0;
 
+// What was typed for a machine answers its next prompt as well, so opening a
+// second terminal or reconnecting a dead one does not ask again. It lives in
+// this module only: never on disk, gone with the page, dropped the moment the
+// machine says the answer was wrong.
+const rememberMs = 10 * 60 * 1000;
+const answered = new Map<number, { answers: string[]; shape: string; at: number }>();
+
+function promptShape(prompt: LoginPrompt) {
+  return prompt.prompts.map((entry) => `${entry.echo ? "1" : "0"}:${entry.text}`).join("|");
+}
+
+function recallAnswers(machine: number, prompt: LoginPrompt) {
+  const known = answered.get(machine);
+  if (!known) return null;
+  if (Date.now() - known.at > rememberMs || known.shape !== promptShape(prompt)) {
+    answered.delete(machine);
+    return null;
+  }
+
+  known.at = Date.now();
+  return known.answers;
+}
+
 function tabId() {
   tabCounter += 1;
   return `${Date.now().toString(36)}-${tabCounter}`;
@@ -285,7 +308,12 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
         ...sink,
         prompt: (prompt) =>
           new Promise((resolve) => {
-            if (prompt.attempt > 1) fail("Wrong password.");
+            if (prompt.attempt > 1) {
+              answered.delete(machine.id);
+              fail("Wrong password.");
+            }
+            const known = prompt.attempt === 1 ? recallAnswers(machine.id, prompt) : null;
+            if (known) return resolve(known);
             askCounter += 1;
             setPrompts((current) => [
               ...current,
@@ -324,6 +352,9 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
     const [first, ...rest] = prompts;
     if (!first) return;
     setPrompts(rest);
+    if (answers) {
+      answered.set(machine.id, { answers, shape: promptShape(first.prompt), at: Date.now() });
+    }
     first.resolve(answers);
   }
 
