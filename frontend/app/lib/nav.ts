@@ -9,7 +9,6 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { slug: "automation", label: "Automation", color: "mauve" },
   { slug: "calendar", label: "Calendar", color: "blue" },
-  { slug: "explore", label: "Explore", color: "rosewater" },
   { slug: "files", label: "Files", color: "sapphire" },
   { slug: "git", label: "Git", color: "peach" },
   { slug: "grades", label: "Grades", color: "yellow" },
@@ -20,6 +19,15 @@ export const navItems: NavItem[] = [
   { slug: "pages", label: "Pages", color: "lavender" },
   { slug: "public", label: "Public", color: "flamingo" },
 ];
+
+// Explore is the page for someone without an account: what the server shares
+// with everyone. A signed-in user owns those things anyway, so it stays out of
+// the sidebar and keeps only its colour here.
+export const exploreItem: NavItem = {
+  slug: "explore",
+  label: "Explore",
+  color: "rosewater",
+};
 
 export const homeItem: NavItem = {
   slug: "",
@@ -39,7 +47,7 @@ export const adminItem: NavItem = {
   color: "maroon",
 };
 
-export const allItems: NavItem[] = [...navItems, settingsItem];
+export const allItems: NavItem[] = [...navItems, exploreItem, settingsItem];
 
 export function eventAccent(color: string, online = false) {
   if (!online) return accentVars(color);

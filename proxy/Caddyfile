@@ -12,6 +12,16 @@
 		reverse_proxy backend:8080
 	}
 
+	# published pages and public files live on the main host too, so neither
+	# needs a DNS name of its own
+	handle /page/* {
+		reverse_proxy backend:8080
+	}
+
+	handle /f/* {
+		reverse_proxy backend:8080
+	}
+
 	@git path_regexp ^/[^/]+/[^/]+\.git(/.*)?$
 	handle @git {
 		reverse_proxy backend:8080

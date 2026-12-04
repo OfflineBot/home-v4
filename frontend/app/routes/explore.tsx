@@ -3,14 +3,10 @@ import { Link } from "react-router";
 import type { Route } from "./+types/explore";
 import { Block, Stack } from "../components/block";
 import { Icon } from "../components/icons";
-import { Page } from "../components/page";
 import { primaryButtonClass } from "../components/setting-row";
-import { Sidebar } from "../components/sidebar";
 import { api } from "../lib/api";
 import { formatSize } from "../lib/moodle";
-import { accentVars, navColor } from "../lib/nav";
-import { readSession } from "../lib/session";
-import { readSidebarOpen } from "../lib/sidebar";
+import { accentVars } from "../lib/nav";
 
 type Repo = {
   project: string;
@@ -60,56 +56,22 @@ export function meta() {
   return [{ title: "Explore" }];
 }
 
-export async function loader({ request }: Route.LoaderArgs) {
-  const cookie = request.headers.get("Cookie");
-  const token = await readSession(cookie);
-
-  const [res, me] = await Promise.all([
-    api("/api/explore"),
-    token
-      ? api("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      : null,
-  ]);
-
+export async function loader() {
+  const res = await api("/api/explore");
   const listing = res.ok ? ((await res.json()) as Listing) : empty;
-  const user = me?.ok ? await me.json() : null;
 
   return {
     repos: listing.repos ?? [],
     pages: listing.pages ?? [],
     files: listing.files ?? [],
     app: listing.app ?? null,
-    signedIn: user !== null,
-    isAdmin: user?.is_admin === true,
-    sidebarOpen: readSidebarOpen(cookie),
   };
 }
 
-// the same list serves a visitor and a signed-in user; only the frame differs
-function Frame({
-  signedIn,
-  isAdmin,
-  sidebarOpen,
-  children,
-}: {
-  signedIn: boolean;
-  isAdmin: boolean;
-  sidebarOpen: boolean;
-  children: ReactNode;
-}) {
-  if (signedIn) {
-    return (
-      <div className="flex h-screen overflow-hidden py-3 pr-3">
-        <Sidebar defaultOpen={sidebarOpen} isAdmin={isAdmin} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Page title="Explore" icon="explore" color={navColor("explore")}>
-            {children}
-          </Page>
-        </div>
-      </div>
-    );
-  }
-
+// No session is read here: this is the page for someone without an account,
+// and a signed-in visitor gets the same view, which is the point — it is what
+// everyone else sees.
+function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -146,11 +108,10 @@ function Nothing({ message }: { message: string }) {
 }
 
 export default function Explore({ loaderData }: Route.ComponentProps) {
-  const { repos, pages, files, app, signedIn, isAdmin, sidebarOpen } =
-    loaderData;
+  const { repos, pages, files, app } = loaderData;
 
   return (
-    <Frame signedIn={signedIn} isAdmin={isAdmin} sidebarOpen={sidebarOpen}>
+    <Frame>
       <Stack>
         {app && (
           <Block title="Android app">
@@ -265,7 +226,7 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
                   />
                   <div className="min-w-0 flex-1">
                     <a
-                      href={`/api/public/files/${file.id}/${encodeURIComponent(file.name)}`}
+                      href={`/f/${file.id}/${encodeURIComponent(file.name)}`}
                       className="block truncate text-sm text-ui-fg hover:underline"
                     >
                       {file.name}

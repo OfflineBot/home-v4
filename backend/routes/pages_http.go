@@ -13,11 +13,22 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-const pagesLabel = "pages."
+const (
+	pagesLabel = "pages."
+	// the same pages under the main host, so a published site needs no second
+	// DNS name and no wildcard certificate of its own
+	pagesPrefix = "/page/"
+)
 
 func PagesHTTP(c fiber.Ctx) error {
-	if !isPagesHost(c.Host()) {
+	onHost := isPagesHost(c.Host())
+	if !onHost && !strings.HasPrefix(c.Path(), pagesPrefix) {
 		return c.Next()
+	}
+
+	base := pagesPrefix
+	if onHost {
+		base = "/"
 	}
 
 	c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
@@ -28,13 +39,13 @@ func PagesHTTP(c fiber.Ctx) error {
 		return c.Status(fiber.StatusMethodNotAllowed).SendString("Method not allowed\n")
 	}
 
-	trimmed := strings.TrimPrefix(c.Path(), "/")
+	trimmed := strings.TrimPrefix(c.Path(), base)
 	name, rest, hasSlash := strings.Cut(trimmed, "/")
 	if name == "" {
 		return c.Status(fiber.StatusNotFound).SendString("Page not found\n")
 	}
 	if !hasSlash {
-		target := "/" + name + "/"
+		target := base + name + "/"
 		if query := string(c.Request().URI().QueryString()); query != "" {
 			target += "?" + query
 		}
@@ -51,7 +62,9 @@ func PagesHTTP(c fiber.Ctx) error {
 	}
 
 	if asset.Redirect != "" {
-		return c.Redirect().Status(fiber.StatusMovedPermanently).To(asset.Redirect)
+		// Resolve writes the target as it would look on the pages host
+		return c.Redirect().Status(fiber.StatusMovedPermanently).
+			To(strings.TrimSuffix(base, "/") + asset.Redirect)
 	}
 
 	c.Set(fiber.HeaderContentType, asset.ContentType)

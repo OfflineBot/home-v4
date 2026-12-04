@@ -16,6 +16,10 @@ const (
 	PublicStorePrefix = "/api/public/"
 	PublicUploadPath  = "/api/public/upload"
 	publicManageSlug  = "manage/"
+
+	// the short link a public file is shared with, outside /api so it reads
+	// like an address and not like an interface
+	PublicFilePath = "/f"
 )
 
 func PublicStoreRouter(r fiber.Router) {
@@ -81,6 +85,12 @@ func listPublicFiles(c fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{"files": files, "usage": usage})
+}
+
+// DownloadPublicFile also serves the short /f/<id>/<name> link, which sits
+// outside the api group and so never asks for a session.
+func DownloadPublicFile(c fiber.Ctx) error {
+	return downloadPublicFile(c)
 }
 
 func downloadPublicFile(c fiber.Ctx) error {

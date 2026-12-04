@@ -396,10 +396,12 @@ func view(p *store.Page) View {
 }
 
 // URL is where a page is served, empty while no public base is configured.
+// URL is where a page can be reached. With a pages host configured that is a
+// name of its own; without one the main host serves it under /page/.
 func URL(name string) string {
 	base := strings.TrimRight(os.Getenv(baseURLEnv), "/")
 	if base == "" {
-		return ""
+		return "/page/" + name + "/"
 	}
 
 	return base + "/" + name + "/"

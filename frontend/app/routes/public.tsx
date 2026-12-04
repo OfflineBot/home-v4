@@ -72,8 +72,10 @@ export default function Public({ loaderData }: Route.ComponentProps) {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const curl = `curl -T file.pdf "${origin}/api/public/upload?key=${settings.upload_key}&name=file.pdf"`;
 
+  // the short link, which is what gets handed to someone: no session, no api
+  // path, nothing but the file
   function linkOf(file: PublicFile) {
-    return `${origin}/api/public/files/${file.id}/${encodeURIComponent(file.name)}`;
+    return `${origin}/f/${file.id}/${encodeURIComponent(file.name)}`;
   }
 
   async function upload(list: FileList | null) {
