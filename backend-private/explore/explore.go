@@ -1,0 +1,90 @@
+// Package explore answers the one question a visitor without an account can
+// ask: what on this server is open to everyone?
+package explore
+
+import (
+	"home-v4/core/db"
+	"home-v4/private/appversion"
+	"home-v4/private/git"
+	"home-v4/private/pages"
+	"home-v4/private/publicstore"
+	store "home-v4/private/explore/store"
+)
+
+type Repo struct {
+	Project     string `json:"project"`
+	Name        string `json:"name"`
+	Owner       string `json:"owner"`
+	Description string `json:"description"`
+	ClonePath   string `json:"clone_path"`
+	CreatedAt   string `json:"created_at"`
+}
+
+type Page struct {
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Owner     string `json:"owner"`
+	Path      string `json:"path"`
+	URL       string `json:"url,omitempty"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type Listing struct {
+	Repos []Repo              `json:"repos"`
+	Pages []Page              `json:"pages"`
+	Files []publicstore.File  `json:"files"`
+	App   *appversion.Release `json:"app"`
+}
+
+func Load() (*Listing, error) {
+	repos, err := store.PublicGitRepos(db.DB)
+	if err != nil {
+		return nil, err
+	}
+
+	sites, err := store.PublicPages(db.DB)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := publicstore.List()
+	if err != nil {
+		return nil, err
+	}
+
+	release, err := appversion.Latest()
+	if err != nil {
+		return nil, err
+	}
+
+	listing := &Listing{
+		App:   release,
+		Repos: make([]Repo, 0, len(repos)),
+		Pages: make([]Page, 0, len(sites)),
+		Files: files,
+	}
+
+	for i := range repos {
+		listing.Repos = append(listing.Repos, Repo{
+			Project:     repos[i].Project,
+			Name:        repos[i].Name,
+			Owner:       repos[i].OwnerName,
+			Description: repos[i].Description,
+			ClonePath:   "/" + repos[i].Project + "/" + repos[i].Name + git.RepoSuffix,
+			CreatedAt:   repos[i].CreatedAt,
+		})
+	}
+
+	for i := range sites {
+		listing.Pages = append(listing.Pages, Page{
+			Slug:      sites[i].Slug,
+			Name:      sites[i].Name,
+			Owner:     sites[i].OwnerName,
+			Path:      "/" + sites[i].Slug + "/",
+			URL:       pages.URL(sites[i].Slug),
+			UpdatedAt: sites[i].UpdatedAt,
+		})
+	}
+
+	return listing, nil
+}
