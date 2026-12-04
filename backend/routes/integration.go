@@ -46,6 +46,10 @@ func integrationRouter(r fiber.Router) {
 		Post("/machines/:id/wake", integrationWake).
 		Get("/machines/:id/status", integrationMachineStatus).
 		Get("/lights", integrationLights).
+		Get("/lights/scene", integrationLightScene).
+		Post("/lights/scene", integrationApplyScene).
+		Post("/lights/sleep", integrationStartSleep).
+		Post("/lights/sleep/cancel", integrationCancelSleep).
 		Get("/lights/:id/state", integrationLightState).
 		Post("/lights/:id/state", integrationSetLight).
 		Get("/lights/:id/presets", integrationPresets).
@@ -87,6 +91,8 @@ var integrationMessages = map[string]string{
 	"invalid_query":     "Invalid day or filter",
 	"invalid_id":        "Invalid id",
 	"invalid_change":    "Invalid light change",
+	"unknown_scene":     "Unknown light scene",
+	"invalid_sleep":     "A sleep timer runs 1 to 255 minutes",
 	"not_found":         "Not found in home-v4",
 	"unreachable":       "The device is not reachable",
 	"wake_failed":       "Wake on LAN failed",
@@ -101,6 +107,10 @@ func integrationResult(c fiber.Ctx, err error) error {
 		return integrationError(c, fiber.StatusNotFound, "not_found")
 	case errors.Is(err, lights.ErrInvalidChange):
 		return integrationError(c, fiber.StatusBadRequest, "invalid_change")
+	case errors.Is(err, lights.ErrUnknownScene):
+		return integrationError(c, fiber.StatusBadRequest, "unknown_scene")
+	case errors.Is(err, lights.ErrInvalidSleep):
+		return integrationError(c, fiber.StatusBadRequest, "invalid_sleep")
 	case errors.Is(err, lights.ErrUnreachable), errors.Is(err, lights.ErrNotWLED):
 		return integrationError(c, fiber.StatusBadGateway, "unreachable")
 	case errors.Is(err, machine.ErrWakeFailed):
@@ -246,6 +256,60 @@ func integrationSetLight(c fiber.Ctx) error {
 	}
 
 	return c.JSON(state)
+}
+
+// integrationLightScene reports which scene the room is in and what countdowns
+// are running, so a workflow can decide before it switches anything.
+func integrationLightScene(c fiber.Ctx) error {
+	status, err := lights.Current(integrationUser(c))
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	return c.JSON(status)
+}
+
+func integrationApplyScene(c fiber.Ctx) error {
+	var body struct {
+		Scene string `json:"scene"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return integrationError(c, fiber.StatusBadRequest, "unknown_scene")
+	}
+
+	result, err := lights.Apply(integrationUser(c), body.Scene)
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	return c.JSON(result)
+}
+
+func integrationStartSleep(c fiber.Ctx) error {
+	var body struct {
+		Minutes int    `json:"minutes"`
+		Fade    bool   `json:"fade"`
+		Shelly  string `json:"shelly"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return integrationError(c, fiber.StatusBadRequest, "invalid_sleep")
+	}
+
+	result, err := lights.StartSleep(integrationUser(c), body.Minutes, body.Fade, body.Shelly)
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	return c.JSON(result)
+}
+
+func integrationCancelSleep(c fiber.Ctx) error {
+	result, err := lights.CancelSleep(integrationUser(c), nil)
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	return c.JSON(result)
 }
 
 func integrationPresets(c fiber.Ctx) error {
