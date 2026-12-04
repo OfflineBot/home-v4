@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"home-v4/core/auth"
-	"home-v4/dhbw/connections"
 	"home-v4/core/syncer"
+	"home-v4/dhbw/connections"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
@@ -18,7 +18,7 @@ const (
 	syncRateWindow = time.Minute
 )
 
-func syncRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	syncLimit := limiter.New(limiter.Config{
 		Max:        syncRateMax,
 		Expiration: syncRateWindow,

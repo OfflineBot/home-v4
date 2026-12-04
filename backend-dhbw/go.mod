@@ -1,4 +1,4 @@
-module home-v4/backend
+module home-v4/dhbw
 
 go 1.27.3
 
@@ -38,4 +38,10 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace home-v4/libs => ./libs
+
+replace (
+	home-v4/core => ../backend-core
+	home-v4/libs => ../backend-libs
+)
+
+require home-v4/core v0.0.0

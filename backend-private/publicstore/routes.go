@@ -3,6 +3,7 @@ package publicstore
 import (
 	"bytes"
 	"errors"
+	"home-v4/core/served"
 	"io"
 	"strings"
 
@@ -13,7 +14,7 @@ import (
 
 const (
 	PublicStorePrefix = "/api/public/"
-	PublicUploadPath  = "/api/public/upload"
+	UploadPath        = "/api/public/upload"
 	publicManageSlug  = "manage/"
 
 	// the short link a public file is shared with, outside /api so it reads
@@ -21,7 +22,7 @@ const (
 	PublicFilePath = "/f"
 )
 
-func PublicStoreRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/files", listPublicFiles).
 		Get("/files/:id", downloadPublicFile).
@@ -36,7 +37,16 @@ func PublicStoreRouter(r fiber.Router) {
 		Post("/delete", deletePublicFile)
 }
 
-func IsPublicStorePath(c fiber.Ctx) bool {
+// Links mounts the short address a public file is handed out with: it is
+// meant to be sent to someone, so it sits outside /api and needs no account.
+func Links(app *fiber.App) {
+	app.Get(PublicFilePath+"/:id", DownloadPublicFile)
+	app.Get(PublicFilePath+"/:id/:name", DownloadPublicFile)
+}
+
+// Unguarded says a public file is readable without a session, while
+// everything under manage/ is not.
+func Unguarded(c fiber.Ctx) bool {
 	path := c.Path()
 
 	return strings.HasPrefix(path, PublicStorePrefix) &&
@@ -98,7 +108,7 @@ func downloadPublicFile(c fiber.Ctx) error {
 		return publicResult(c, err)
 	}
 
-	return sendFile(c, handle, file.Name, file.ContentType)
+	return served.File(c, handle, file.Name, file.ContentType)
 }
 
 func uploadPublicFile(c fiber.Ctx) error {
@@ -180,4 +190,14 @@ func deletePublicFile(c fiber.Ctx) error {
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func firstFilled(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+
+	return ""
 }

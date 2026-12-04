@@ -3,13 +3,12 @@ package explore
 import (
 	"log/slog"
 
-
 	"github.com/gofiber/fiber/v3"
 )
 
 const ExplorePath = "/api/explore"
 
-func ExploreRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.Get("/", listExplore)
 }
 

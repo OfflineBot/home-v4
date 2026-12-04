@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"home-v4/core/auth"
-	"home-v4/core/calendar"
 	"home-v4/core/syncer"
+	"home-v4/dhbw/timetable"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
@@ -18,7 +18,7 @@ const (
 	verifyRateWindow = time.Minute
 )
 
-func connectionsRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	verifyLimit := limiter.New(limiter.Config{
 		Max:        verifyRateMax,
 		Expiration: verifyRateWindow,
@@ -165,7 +165,7 @@ func dhbwDeletePasswords(c fiber.Ctx) error {
 func timetableStatus(c fiber.Ctx) error {
 	user := fiber.Locals[*auth.User](c, auth.ContextKey)
 
-	course, err := calendar.TimetableCourse(user.ID)
+	course, err := timetable.Course(user.ID)
 	if err != nil {
 		return fiber.ErrInternalServerError
 	}
@@ -181,16 +181,16 @@ func timetableSet(c fiber.Ctx) error {
 
 	user := fiber.Locals[*auth.User](c, auth.ContextKey)
 
-	err := calendar.SetTimetable(user.ID, body.Site, body.Course)
+	err := timetable.Set(user.ID, body.Site, body.Course)
 	switch {
 	case err == nil:
-		syncer.Trigger(user.ID, calendar.Timetable)
+		syncer.Trigger(user.ID, timetable.Source)
 		return c.SendStatus(fiber.StatusNoContent)
-	case errors.Is(err, calendar.ErrInvalidCourse):
+	case errors.Is(err, timetable.ErrInvalidCourse):
 		return connectionsError(c, fiber.StatusBadRequest, "invalid_course", "")
-	case errors.Is(err, calendar.ErrUnknownCourse):
+	case errors.Is(err, timetable.ErrUnknownCourse):
 		return connectionsError(c, fiber.StatusUnprocessableEntity, "unknown_course", "")
-	case errors.Is(err, calendar.ErrVerifyFailed):
+	case errors.Is(err, timetable.ErrVerifyFailed):
 		return connectionsError(c, fiber.StatusBadGateway, "verify_failed", "")
 	default:
 		return connectionsError(c, fiber.StatusInternalServerError, "internal", "")
@@ -200,7 +200,7 @@ func timetableSet(c fiber.Ctx) error {
 func timetableDelete(c fiber.Ctx) error {
 	user := fiber.Locals[*auth.User](c, auth.ContextKey)
 
-	if err := calendar.RemoveTimetable(user.ID); err != nil {
+	if err := timetable.Remove(user.ID); err != nil {
 		return connectionsError(c, fiber.StatusInternalServerError, "internal", "")
 	}
 

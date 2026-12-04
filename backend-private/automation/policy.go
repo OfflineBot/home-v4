@@ -9,8 +9,8 @@ import (
 
 	"home-v4/core/db"
 	"home-v4/core/integration"
-	store "home-v4/private/automation/store"
 	"home-v4/libs/n8n"
+	store "home-v4/private/automation/store"
 )
 
 type ValidationError struct {

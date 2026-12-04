@@ -10,14 +10,31 @@ import (
 	"home-v4/core/auth"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/limiter"
 )
 
 const (
 	NotifyHookPath = "/api/notify-me"
+	hookRateMax    = 60
 	streamPing     = 25 * time.Second
 )
 
-func NotifyRouter(r fiber.Router) {
+// Hook mounts the one path that carries its key in the url instead of a
+// session, so it is rate limited on its own.
+func Hook(r fiber.Router) {
+	r.Add([]string{fiber.MethodGet, fiber.MethodPost}, "/notify-me", limiter.New(limiter.Config{
+		Max:        hookRateMax,
+		Expiration: time.Minute,
+		KeyGenerator: func(c fiber.Ctx) string {
+			return c.IP() + ":" + c.Query("user")
+		},
+		LimitReached: func(c fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "too_many_requests"})
+		},
+	}), hook)
+}
+
+func Router(r fiber.Router) {
 	r.
 		Get("/list", listNotifications).
 		Get("/stream", notificationStream).
@@ -201,7 +218,7 @@ func testNotification(c fiber.Ctx) error {
 	return c.JSON(message)
 }
 
-func NotifyHook(c fiber.Ctx) error {
+func hook(c fiber.Ctx) error {
 	var body hookBody
 	if c.Method() == fiber.MethodPost {
 		_ = c.Bind().JSON(&body)

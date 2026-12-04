@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"home-v4/core/clock"
 	store "home-v4/core/calendar/store"
+	"home-v4/core/clock"
 )
 
 //go:embed schema.sql
@@ -16,6 +16,10 @@ var Schema string
 type Event = store.CalendarEvent
 
 const (
+	// KindExam is the one event kind the calendar itself reacts to: a feed
+	// that writes it gets the entry marked important without the user asking.
+	KindExam = "Prüfung"
+
 	maxRangeDays = 400
 	dateLayout   = "2006-01-02"
 )
@@ -59,4 +63,8 @@ func parseBound(raw string, end bool) (time.Time, error) {
 	}
 
 	return day, nil
+}
+
+func stamp(t time.Time) string {
+	return t.UTC().Format(time.RFC3339)
 }

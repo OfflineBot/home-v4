@@ -10,8 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"home-v4/dhbw/connections"
 	"home-v4/core/db"
+	"home-v4/dhbw/connections"
 	store "home-v4/dhbw/mail/store"
 	"home-v4/libs/email"
 )

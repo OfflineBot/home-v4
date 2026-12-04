@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"home-v4/core/served"
 	"io"
 	"log/slog"
 	"mime"
@@ -13,7 +14,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-const FilesUploadPath = "/api/files/upload"
+const UploadPath = "/api/files/upload"
 
 type filesPath struct {
 	Path string `json:"path"`
@@ -31,7 +32,7 @@ type filesMove struct {
 	Overwrite bool   `json:"overwrite"`
 }
 
-func FilesRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/list", listFiles).
 		Get("/download", downloadFile).
@@ -95,7 +96,7 @@ func downloadFile(c fiber.Ctx) error {
 		return filesResult(c, err)
 	}
 
-	return sendFile(c, download.File, download.Name, download.MimeType)
+	return served.File(c, download.File, download.Name, download.MimeType)
 }
 
 func zipFolder(c fiber.Ctx) error {

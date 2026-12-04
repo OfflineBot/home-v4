@@ -18,7 +18,7 @@ type pageTarget struct {
 	Slug string `json:"slug"`
 }
 
-func PagesRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/list", listPages).
 		Get("/check", checkPage).

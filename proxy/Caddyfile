@@ -8,23 +8,30 @@
 }
 
 (app) {
+	# what belongs to the university is served by its own backend; the clients
+	# cannot tell, because every address stays where it was
+	@dhbw path /api/moodle /api/moodle/* /api/grades /api/grades/* /api/mail /api/mail/* /api/connections /api/connections/* /api/sync /api/sync/* /api/calendar/timetable /api/calendar/timetable/* /api/integration/grades /api/integration/mail/recent
+	handle @dhbw {
+		reverse_proxy backend-dhbw:8080
+	}
+
 	handle /api/* {
-		reverse_proxy backend:8080
+		reverse_proxy backend-private:8080
 	}
 
 	# published pages and public files live on the main host too, so neither
 	# needs a DNS name of its own
 	handle /page/* {
-		reverse_proxy backend:8080
+		reverse_proxy backend-private:8080
 	}
 
 	handle /f/* {
-		reverse_proxy backend:8080
+		reverse_proxy backend-private:8080
 	}
 
 	@git path_regexp ^/[^/]+/[^/]+\.git(/.*)?$
 	handle @git {
-		reverse_proxy backend:8080
+		reverse_proxy backend-private:8080
 	}
 
 	handle {
@@ -35,7 +42,7 @@
 
 (pages) {
 	encode zstd gzip
-	reverse_proxy backend:8080
+	reverse_proxy backend-private:8080
 }
 
 {$SITE_ADDRESS} {

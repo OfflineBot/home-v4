@@ -31,7 +31,7 @@ type gitTokenTarget struct {
 	ID int64 `json:"id"`
 }
 
-func GitRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/list", listGitRepos).
 		Post("/create", createNewRepo).

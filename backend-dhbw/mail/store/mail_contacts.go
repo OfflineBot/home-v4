@@ -1,6 +1,10 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"home-v4/core/db"
+)
 
 type MailContact struct {
 	Email    string `json:"email"`
@@ -27,7 +31,7 @@ func ReplaceMailContacts(conn *sql.DB, ownerID int64, contacts []MailContact) er
 		rows = append(rows, []any{ownerID, c.Email, c.Name, c.Search, c.Sent, c.Received, c.LastAt})
 	}
 
-	err = execAll(tx, `
+	err = db.ExecAll(tx, `
 		INSERT OR REPLACE INTO mail_contacts (owner_id, email, name, search, sent, received, last_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`, rows)
 	if err != nil {

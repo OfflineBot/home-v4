@@ -1,6 +1,7 @@
 package settings
 
 import (
+	_ "embed"
 	"errors"
 	"slices"
 	"strings"
@@ -8,6 +9,9 @@ import (
 	"home-v4/core/db"
 	store "home-v4/core/settings/store"
 )
+
+//go:embed schema.sql
+var Schema string
 
 type Settings = store.Settings
 

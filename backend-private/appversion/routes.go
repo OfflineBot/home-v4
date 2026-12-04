@@ -3,13 +3,12 @@ package appversion
 import (
 	"log/slog"
 
-
 	"github.com/gofiber/fiber/v3"
 )
 
 const AppVersionPath = "/api/app/version"
 
-func AppRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.Get("/version", latestAppVersion)
 }
 

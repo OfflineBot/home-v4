@@ -16,7 +16,7 @@ func adminMiddleware(c fiber.Ctx) error {
 	return c.Next()
 }
 
-func adminRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.Get("/", adminDashboard)
 
 	r.Group("/users").

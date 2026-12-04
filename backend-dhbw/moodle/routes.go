@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"errors"
+	"home-v4/core/served"
 	"io"
 	"log/slog"
 	"mime"
@@ -15,7 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func MoodleRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/courses", moodleCourses).
 		Get("/semesters", moodleSemesters).
@@ -162,7 +163,7 @@ func moodleCourseImage(c fiber.Ctx) error {
 		return moodleResult(err)
 	}
 
-	return sendStored(c, *course.ImagePath, course.Shortname, course.ImageType)
+	return served.Stored(c, *course.ImagePath, course.Shortname, course.ImageType)
 }
 
 func moodleFile(c fiber.Ctx) error {
@@ -173,7 +174,7 @@ func moodleFile(c fiber.Ctx) error {
 		return moodleResult(err)
 	}
 
-	return sendStored(c, *file.Path, file.Filename, file.Mimetype)
+	return served.Stored(c, *file.Path, file.Filename, file.Mimetype)
 }
 
 func moodleAsset(c fiber.Ctx) error {
@@ -184,7 +185,7 @@ func moodleAsset(c fiber.Ctx) error {
 		return moodleResult(err)
 	}
 
-	return sendStored(c, *asset.Path, AssetName(asset), asset.Mimetype)
+	return served.Stored(c, *asset.Path, AssetName(asset), asset.Mimetype)
 }
 
 func moodleCourseZip(c fiber.Ctx) error {

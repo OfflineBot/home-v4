@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"home-v4/dhbw/connections"
 	"home-v4/core/db"
+	"home-v4/dhbw/connections"
 	store "home-v4/dhbw/grades/store"
 	"home-v4/libs/dualis"
 )

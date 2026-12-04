@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"home-v4/core/db"
 )
 
 const moodleLinkType = "url"
@@ -313,7 +314,7 @@ func ReplaceMoodle(conn *sql.DB, ownerID int64, snap MoodleSnapshot) error {
 	}
 
 	for _, insert := range inserts {
-		if err := execAll(tx, insert.query, insert.rows); err != nil {
+		if err := db.ExecAll(tx, insert.query, insert.rows); err != nil {
 			return err
 		}
 	}
@@ -352,22 +353,6 @@ func MoodleGrades(conn *sql.DB, ownerID int64, courseID *int64) ([]MoodleGrade, 
 	}
 
 	return grades, rows.Err()
-}
-
-func execAll(tx *sql.Tx, query string, rows [][]any) error {
-	stmt, err := tx.Prepare(query)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-
-	for _, row := range rows {
-		if _, err := stmt.Exec(row...); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 func courseRows(ownerID int64, courses []MoodleCourse) [][]any {
@@ -504,7 +489,7 @@ func SetMoodlePlacements(conn *sql.DB, ownerID int64, placements []MoodlePlaceme
 	}
 	defer tx.Rollback()
 
-	err = execAll(tx, `
+	err = db.ExecAll(tx, `
 		INSERT INTO moodle_placements (owner_id, course_id, semester, position) VALUES (?, ?, ?, ?)
 		ON CONFLICT (owner_id, course_id) DO UPDATE SET
 			semester = excluded.semester,
@@ -568,7 +553,7 @@ func placementRows(ownerID int64, placements []MoodlePlacement) [][]any {
 	return rows
 }
 
-func scanMoodleModule(row rowScanner) (*MoodleModule, error) {
+func scanMoodleModule(row db.Row) (*MoodleModule, error) {
 	m := MoodleModule{Files: []MoodleFile{}}
 	err := row.Scan(&m.ID, &m.SectionID, &m.Name, &m.Modname, &m.URL, &m.Indent,
 		&m.Description, &m.Availability, &m.HasContent, &m.Position)
@@ -605,7 +590,7 @@ func moodleFiles(conn *sql.DB, from string, args ...any) ([]MoodleFile, error) {
 	return files, rows.Err()
 }
 
-func scanMoodleCourse(row rowScanner) (*MoodleCourse, error) {
+func scanMoodleCourse(row db.Row) (*MoodleCourse, error) {
 	var c MoodleCourse
 	err := row.Scan(&c.ID, &c.OwnerID, &c.Shortname, &c.Fullname, &c.Summary, &c.Category, &c.Semester,
 		&c.SemesterNumber, &c.IsCurrent, &c.IsFavourite, &c.StartDate, &c.EndDate,

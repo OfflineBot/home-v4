@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"home-v4/core/db"
 	store "home-v4/core/auth/store"
+	"home-v4/core/db"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -67,11 +67,7 @@ func Setup() error {
 		return err
 	}
 
-	if err := store.DeleteExpiredSessions(db.DB); err != nil {
-		return err
-	}
-
-	return ensureAdmin()
+	return store.DeleteExpiredSessions(db.DB)
 }
 
 func Login(name, password, code string) (string, time.Time, error) {
@@ -186,7 +182,10 @@ func UserByToken(token string) (*User, error) {
 	return user, nil
 }
 
-func ensureAdmin() error {
+// EnsureAdmin creates the first account from the environment. Only the
+// backend that serves the account pages calls it: every other backend reads
+// the same users and must not try to write one.
+func EnsureAdmin() error {
 	name := os.Getenv("ADMIN_USER")
 	password := os.Getenv("ADMIN_PASSWORD")
 	if name == "" || password == "" {

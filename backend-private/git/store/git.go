@@ -1,6 +1,10 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"home-v4/core/db"
+)
 
 type GitProject struct {
 	ID        int64  `json:"-"`
@@ -103,7 +107,7 @@ func DeleteGitProject(conn *sql.DB, id int64) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func CreateGitRepo(conn *sql.DB, projectID int64, name, description string, private bool) (int64, error) {
@@ -147,7 +151,7 @@ func UpdateGitRepo(conn *sql.DB, id int64, description string, private bool) err
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func DeleteGitRepo(conn *sql.DB, id int64) error {
@@ -156,7 +160,7 @@ func DeleteGitRepo(conn *sql.DB, id int64) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func CreateGitToken(conn *sql.DB, ownerID int64, name, hash, prefix string) (*GitToken, error) {
@@ -231,10 +235,10 @@ func DeleteGitToken(conn *sql.DB, ownerID, id int64) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
-func scanGitRepo(row rowScanner) (*GitRepo, error) {
+func scanGitRepo(row db.Row) (*GitRepo, error) {
 	var r GitRepo
 	err := row.Scan(&r.ID, &r.ProjectID, &r.Project, &r.OwnerID, &r.OwnerName, &r.Approved,
 		&r.Name, &r.Description, &r.Private, &r.CreatedAt)
@@ -335,4 +339,8 @@ func PublicGitRepos(conn *sql.DB) ([]GitRepo, error) {
 	}
 
 	return repos, rows.Err()
+}
+
+func GitRepoByID(conn *sql.DB, id int64) (*GitRepo, error) {
+	return scanGitRepo(conn.QueryRow("SELECT "+gitRepoColumns+" "+gitRepoJoin+" WHERE r.id = ?", id))
 }

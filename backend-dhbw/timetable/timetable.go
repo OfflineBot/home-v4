@@ -33,7 +33,6 @@ const (
 
 	cacheTTL      = 12 * time.Hour
 	eventPrefix   = "dhbw-"
-	examKind      = "Prüfung"
 	otherKind     = "Sonstiger Termin"
 	siteKind      = "Event"
 	examSource    = "Pruefung"
@@ -238,7 +237,7 @@ func entityOf(e timetable.Event) string {
 func kindOf(e timetable.Event) string {
 	switch {
 	case e.Kind == examSource:
-		return examKind
+		return calendar.KindExam
 	case e.Kind == otherSource:
 		return otherKind
 	case e.EntityType == siteEntity:

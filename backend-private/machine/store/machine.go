@@ -1,6 +1,10 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"home-v4/core/db"
+)
 
 type Machine struct {
 	ID            int64  `json:"id"`
@@ -75,11 +79,7 @@ func DeleteMachine(conn *sql.DB, ownerID, id int64) error {
 	return nil
 }
 
-type rowScanner interface {
-	Scan(dest ...any) error
-}
-
-func scanMachine(row rowScanner) (*Machine, error) {
+func scanMachine(row db.Row) (*Machine, error) {
 	var m Machine
 	err := row.Scan(&m.ID, &m.OwnerID, &m.Name, &m.MAC, &m.Username,
 		&m.Broadcast, &m.IP, &m.SSHPort, &m.WakeOnLanPort)
@@ -134,5 +134,5 @@ func DeleteHostKey(conn *sql.DB, ownerID, machineID int64) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }

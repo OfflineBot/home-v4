@@ -1,6 +1,10 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"home-v4/core/db"
+)
 
 type Light struct {
 	ID      int64  `json:"id"`
@@ -32,7 +36,7 @@ func UpdateLight(conn *sql.DB, light Light) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func LightsByOwner(conn *sql.DB, ownerID int64) ([]Light, error) {
@@ -77,7 +81,7 @@ func DeleteLight(conn *sql.DB, ownerID, id int64) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 type LightProfile struct {

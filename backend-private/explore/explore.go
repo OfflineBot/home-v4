@@ -6,9 +6,10 @@ import (
 	"home-v4/core/db"
 	"home-v4/private/appversion"
 	"home-v4/private/git"
+	gitstore "home-v4/private/git/store"
 	"home-v4/private/pages"
+	pagestore "home-v4/private/pages/store"
 	"home-v4/private/publicstore"
-	store "home-v4/private/explore/store"
 )
 
 type Repo struct {
@@ -37,12 +38,12 @@ type Listing struct {
 }
 
 func Load() (*Listing, error) {
-	repos, err := store.PublicGitRepos(db.DB)
+	repos, err := gitstore.PublicGitRepos(db.DB)
 	if err != nil {
 		return nil, err
 	}
 
-	sites, err := store.PublicPages(db.DB)
+	sites, err := pagestore.PublicPages(db.DB)
 	if err != nil {
 		return nil, err
 	}

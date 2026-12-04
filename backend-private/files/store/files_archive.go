@@ -1,6 +1,10 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"home-v4/core/db"
+)
 
 type ArchiveItem struct {
 	ID           string `json:"id"`
@@ -60,7 +64,7 @@ func DeleteArchiveItem(conn *sql.DB, ownerID int64, id string) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func archiveItems(conn *sql.DB, where string, args ...any) ([]ArchiveItem, error) {

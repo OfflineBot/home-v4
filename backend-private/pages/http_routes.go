@@ -8,12 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-
 	"github.com/gofiber/fiber/v3"
 )
 
 const (
-	pagesLabel = ""
+	pagesLabel = "pages."
 	// the same pages under the main host, so a published site needs no second
 	// DNS name and no wildcard certificate of its own
 	pagesPrefix = "/page/"

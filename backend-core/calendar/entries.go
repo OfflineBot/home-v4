@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"home-v4/core/db"
 	store "home-v4/core/calendar/store"
 	"home-v4/core/clock"
+	"home-v4/core/db"
 )
 
 type Category = store.CalendarCategory
@@ -66,23 +66,23 @@ type Filter struct {
 }
 
 const (
-	SourceCustom        = "custom"
-	MarkNormal          = "normal"
-	MarkImportant       = "important"
-	MarkHidden          = "hidden"
-	RepeatNever  = ""
-	RepeatWeekly = "weekly"
+	SourceCustom  = "custom"
+	MarkNormal    = "normal"
+	MarkImportant = "important"
+	MarkHidden    = "hidden"
+	RepeatNever   = ""
+	RepeatWeekly  = "weekly"
 
 	minRepeatWeeks = 2
 	maxRepeatWeeks = 52
 	seriesAhead    = 400
 	seriesBack     = 30
 
-	localLayout         = "2006-01-02T15:04"
-	maxTitle            = 300
-	maxName             = 100
-	maxText             = 10000
-	idBytes             = 16
+	localLayout = "2006-01-02T15:04"
+	maxTitle    = 300
+	maxName     = 100
+	maxText     = 10000
+	idBytes     = 16
 )
 
 var Marks = []string{MarkNormal, MarkImportant, MarkHidden}
@@ -473,7 +473,7 @@ func parseStamp(raw string) (time.Time, error) {
 
 func fromSynced(e store.CalendarEvent) Item {
 	mark := MarkNormal
-	if e.Kind == examKind {
+	if e.Kind == KindExam {
 		mark = MarkImportant
 	}
 	if e.Mark != nil {

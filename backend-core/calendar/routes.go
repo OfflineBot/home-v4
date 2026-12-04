@@ -9,7 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func CalendarRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/events", calendarEvents).
 		Post("/events", calendarSaveEvent).

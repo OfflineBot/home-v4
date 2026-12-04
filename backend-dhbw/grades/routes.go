@@ -6,7 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func GradesRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.Get("/list", listGrades)
 }
 

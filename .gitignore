@@ -3,6 +3,6 @@
 !.env.example
 
 .data/
-backend/tmp/
+backend-*/tmp/
 
 node_modules/

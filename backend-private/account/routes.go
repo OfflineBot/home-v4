@@ -17,7 +17,7 @@ const (
 	authRateWindow = time.Minute
 )
 
-func authRouter(r fiber.Router) {
+func AuthRouter(r fiber.Router) {
 	r.Use(limiter.New(limiter.Config{
 		Max:        authRateMax,
 		Expiration: authRateWindow,

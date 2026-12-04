@@ -13,8 +13,8 @@ import (
 	"unicode/utf8"
 
 	"home-v4/core/db"
-	store "home-v4/private/lights/store"
 	"home-v4/libs/wled"
+	store "home-v4/private/lights/store"
 )
 
 //go:embed schema.sql

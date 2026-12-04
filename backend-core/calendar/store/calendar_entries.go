@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"home-v4/core/db"
 )
 
 type CalendarCategory struct {
@@ -93,7 +94,7 @@ func DeleteCalendarCategory(conn *sql.DB, ownerID int64, id string) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func CalendarEntries(conn *sql.DB, ownerID int64, from, to string) ([]CalendarEntry, error) {
@@ -149,7 +150,7 @@ func DeleteCalendarEntry(conn *sql.DB, ownerID int64, id string) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func SetCalendarEntryMark(conn *sql.DB, ownerID int64, id, mark string) error {
@@ -161,7 +162,7 @@ func SetCalendarEntryMark(conn *sql.DB, ownerID int64, id, mark string) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func CalendarEventExists(conn *sql.DB, ownerID int64, id string) (bool, error) {
@@ -187,7 +188,7 @@ func SetCalendarMark(conn *sql.DB, ownerID int64, eventID string, mark *string) 
 	return err
 }
 
-func scanCalendarEntry(row rowScanner) (*CalendarEntry, error) {
+func scanCalendarEntry(row db.Row) (*CalendarEntry, error) {
 	var e CalendarEntry
 	err := row.Scan(&e.ID, &e.CategoryID, &e.Title, &e.Start, &e.End, &e.Room, &e.Description, &e.Mark)
 	if err != nil {
@@ -195,16 +196,4 @@ func scanCalendarEntry(row rowScanner) (*CalendarEntry, error) {
 	}
 
 	return &e, nil
-}
-
-func affectedOne(result sql.Result) error {
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
-		return sql.ErrNoRows
-	}
-
-	return nil
 }

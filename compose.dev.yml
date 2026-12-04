@@ -1,7 +1,8 @@
 services:
-  backend:
+  backend-private:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend-private/Dockerfile
       target: prod
     environment:
       PORT: 8080
@@ -12,7 +13,7 @@ services:
       TOTP_SECRET_KEY: ${TOTP_SECRET_KEY:?}
       WOL_SOCKET: /run/wol/wol.sock
       N8N_URL: http://n8n:5678
-      AUTOMATION_BACKEND_URL: http://backend:8080
+      AUTOMATION_BACKEND_URL: http://backend-private:8080
       STORAGE_DIR: /storage
       GIT_REPOS_DIR: /repos
       GIT_SSH_ADDR: ":${GIT_SSH_PORT:-2222}"
@@ -34,24 +35,51 @@ services:
       timeout: 3s
       retries: 3
 
+  backend-dhbw:
+    build:
+      context: .
+      dockerfile: backend-dhbw/Dockerfile
+      target: prod
+    environment:
+      PORT: 8080
+      DB_PATH: /data/home.db
+      SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-10080}
+      TOTP_SECRET_KEY: ${TOTP_SECRET_KEY:?}
+      STORAGE_DIR: /storage
+    volumes:
+      - backend-data:/data
+      - ${STORAGE_PATH:-/data/home-v4/storage}:/storage
+    expose:
+      - "8080"
+    depends_on:
+      backend-private:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
   frontend:
     build:
       context: ./frontend
       target: prod
     environment:
       PORT: 3000
-      API_URL: http://backend:8080
+      API_URL: http://backend-private:8080
       SESSION_COOKIE_SECURE: "true"
     expose:
       - "3000"
     depends_on:
-      backend:
+      backend-private:
         condition: service_healthy
     restart: unless-stopped
 
   wol:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend-private/Dockerfile
       target: wol
     network_mode: host
     environment:

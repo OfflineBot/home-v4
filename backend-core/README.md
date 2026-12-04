@@ -1,58 +1,107 @@
+# backend-core
 
-# Backend
+The part every backend is made of. It owns the account, the database, the session
+check, the calendar and the seam a backend is assembled from; it knows no backend
+in return, which a test in `module` checks by reading the sources next to it.
 
-## Structure
+## A backend is a list of modules
 
-The backend is split into 3 parts:
-- `routes`: the full router
-- `services`: the logic for the router
-- `store`: the sql queries for the services
+`main.go` of a backend is `server.Run(name, modules)` and nothing else. One
+`module.Module` says what a feature needs:
 
-There are no plans on adding any more than the main 3 folders!
-Only subfolders - each for one domain - are added!
+| Field | What it does |
+| --- | --- |
+| `Schema` | applied at startup, before any `Setup` |
+| `Setup` | runs once the database is open |
+| `Routes` | answers under `/api/<Path>`, behind the session check |
+| `Integration` | answers under `/api/integration`, behind an n8n token |
+| `API` | answers directly under `/api`, for a webhook |
+| `Root` | answers outside `/api`: a served page, a git clone, a file link |
+| `Public`, `Open` | what needs no session |
+| `Streamed` | paths whose body goes to disk instead of memory |
+| `Jobs` | background work, on the syncer |
+| `OnDeleteUser` | what the database cannot cascade, such as files on disk |
 
+Adding a backend means picking modules and writing a `main.go`. Nothing else is
+wired again.
 
-Each domain has code for only its domain!
+## The database is shared, the code is not
 
-`store` does not know about `services`; `services` does not know about `routes`
+One sqlite file, `DB_PATH`, used by every backend at once: WAL, a busy timeout and
+one open connection per process. Each module brings its own schema, so a table
+exists wherever its module is mounted. Two backends that both need the account
+both mount the core schemas; a table one of them does not know simply is not
+there for it.
 
-## API
+Reading a table another backend owns is allowed where the overview needs it - the
+admin page reads the dhbw connections that way, and tolerates them missing - but
+importing that backend's code is not.
 
-everything is listed under `/api/*`
+## The calendar takes feeds
 
-to see what to use implement swagger later :)
+A backend that brings events declares a feed once:
 
+	calendar.DeclareFeed(calendar.Feed{Source: "timetable", Label: "Uni", Color: "blue"})
+
+and then writes into it with `ReplaceFeedEvents`, reads the user's setting with
+`FeedConfig` and clears it with `ClearFeedConfig`. The feed row lives in
+`calendar_feeds`, so the backend that only shows the calendar knows the label and
+the colour of a feed whose code it does not have. These five calls are the whole
+seam a new backend needs.
+
+## One token, two backends
+
+`core/integration` owns the n8n token: the hash lives in `automation_home_access`,
+and every backend verifies it against the same table, in its own process, without
+asking anyone. A module adds its own paths under `/api/integration` and uses
+`integration.User(c)` for the account behind the token.
+
+## Where the parts are
+
+| Folder | What it is |
+| --- | --- |
+| `backend-core` | account, database, sessions, calendar, syncer, storage, the module seam |
+| `backend-private` | the house: lights, machines, files, git, pages, the public store, notifications, automation |
+| `backend-dhbw` | the university: Moodle, grades, mail, the timetable feed |
+| `backend-libs` | clients for things outside: Dualis, Moodle, EWS, WLED, Shelly, n8n, wake on LAN |
+
+The proxy sends what belongs to the university to `backend-dhbw` and everything
+else to `backend-private`, so neither client can tell that there are two.
+
+## Structure inside a module
+
+- the package itself: the logic
+- `store`: the sql
+- `routes.go`: the router
+
+`store` does not know the logic, the logic does not know the router.
 
 ## AI assistance
 
-AI may implement and change the login system:
-- `services/auth`, `store/auth`, `routes/auth.go`, `routes/admin.go`
-- `services/settings`, `store/settings`
-- the database setup in `services/db`, including the `*_schema.sql` files
-
-`routes/domain_page/*` is off limits - domain logic is written by hand!
-
-Two factor auth (TOTP) lives in `services/auth/2factor.go`, no extra dependency.
+AI may implement and change the login system: `core/auth`, `core/settings`,
+`core/db` including the `*_schema.sql` files, `private/account`, `private/admin`.
+Domain logic is written by hand.
 
 Rules that hold there as well: no magic values, not even for testing - config comes
 from the environment, everything else is a named constant. No comments in the code.
 
 ## Database
 
-sqlite, one file, path from `DB_PATH`. The `*_schema.sql` files are applied on startup
-in the order listed in `schemaFiles` in `services/db/init.go` - a new schema file has to
-be added there, after the files it depends on.
+sqlite, one file, path from `DB_PATH`. The files in `core/db` are applied in the
+order of `schemaFiles` in `core/db/init.go`; everything else comes from the
+modules, in the order the backend lists them. A schema file cannot rename a column
+that is already there, so a rename is carried over once in a module's `Setup`.
 
-Tables owned by a user carry `owner_id` and `ON DELETE CASCADE`. There is one file for
-all users - never one per user.
+Tables owned by a user carry the user id and `ON DELETE CASCADE`. There is one file
+for all users - never one per user.
 
 ## Auth
 
-Everything under `/api` needs a session. `CollectRoutes` installs that check for the
-whole group before it registers anything, so a new domain route is protected without
-doing anything for it. Opting out means putting the exact path into `publicPaths` in
-`routes/routes.go` - currently only `/api/health` and `/api/auth/login`. Routes
-registered in `main.go` before `CollectRoutes` are not covered by it.
+Everything under `/api` needs a session. `server.Run` installs that check for the whole
+group before it mounts a single module, so a new route is protected without doing
+anything for it. Opting out means naming the exact path in a module's `Public`, or
+giving it an `Open` rule when a list cannot say it, such as the public store prefix.
+What a module mounts through `Root` lives outside `/api` and outside the check.
 
 Domain handlers read the logged in user with:
 
@@ -69,7 +118,7 @@ Passwords are hashed twice. The browser derives
 `passwordHash` field; the server runs bcrypt on top of that. The name is trimmed and
 lowercased before it goes into the salt, and `users.name` is `COLLATE NOCASE`, so
 two spellings that differ only in case are one account. The derivation lives in
-`frontend/app/lib/password.ts` and in `clientHash` in `services/auth/password.go` -
+`frontend/app/lib/password.ts` and in `clientHash` in `backend-core/auth/password.go` -
 both have to stay identical, and a user cannot be renamed without invalidating their
 password. Go, WebCrypto and python hashlib were cross checked against each other.
 

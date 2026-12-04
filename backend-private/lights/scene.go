@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"home-v4/core/db"
-	store "home-v4/private/lights/store"
 	"home-v4/libs/shelly"
+	store "home-v4/private/lights/store"
 )
 
 const (

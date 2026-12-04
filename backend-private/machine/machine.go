@@ -17,8 +17,8 @@ import (
 	"unicode/utf8"
 
 	"home-v4/core/db"
-	store "home-v4/private/machine/store"
 	"home-v4/libs/wol"
+	store "home-v4/private/machine/store"
 )
 
 //go:embed schema.sql

@@ -1,7 +1,8 @@
 services:
-  backend:
+  backend-private:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend-private/Dockerfile
       target: dev
     env_file: .env
     environment:
@@ -9,13 +10,15 @@ services:
       DB_PATH: /data/home.db
       WOL_SOCKET: /run/wol/wol.sock
       N8N_URL: http://n8n:5678
-      AUTOMATION_BACKEND_URL: http://backend:8080
+      AUTOMATION_BACKEND_URL: http://backend-private:8080
       STORAGE_DIR: /storage
       GIT_REPOS_DIR: /repos
       GIT_SSH_ADDR: ":${GIT_SSH_PORT:-2222}"
       PAGES_BASE_URL: ${PAGES_BASE_URL:-http://pages.localhost:8080}
     volumes:
-      - ./backend:/app
+      - ./backend-private:/src/backend-private
+      - ./backend-core:/src/backend-core
+      - ./backend-libs:/src/backend-libs
       - ./.data:/data
       - ${STORAGE_PATH:-/data/home-v4/storage}:/storage
       - ${GIT_PATH:-/data/home-v4/git}:/repos
@@ -27,9 +30,29 @@ services:
       - wol
       - n8n
 
+  backend-dhbw:
+    build:
+      context: .
+      dockerfile: backend-dhbw/Dockerfile
+      target: dev
+    env_file: .env
+    environment:
+      PORT: 8080
+      DB_PATH: /data/home.db
+      STORAGE_DIR: /storage
+    volumes:
+      - ./backend-dhbw:/src/backend-dhbw
+      - ./backend-core:/src/backend-core
+      - ./backend-libs:/src/backend-libs
+      - ./.data:/data
+      - ${STORAGE_PATH:-/data/home-v4/storage}:/storage
+    ports:
+      - "8090:8080"
+
   wol:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend-private/Dockerfile
       target: wol
     network_mode: host
     environment:
@@ -74,7 +97,7 @@ services:
       context: ./frontend
       target: dev
     environment:
-      API_URL: http://backend:8080
+      API_URL: http://backend-private:8080
       SESSION_COOKIE_SECURE: "false"
     volumes:
       - ./frontend:/app
@@ -82,7 +105,7 @@ services:
     ports:
       - "5173:5173"
     depends_on:
-      - backend
+      - backend-private
 
 volumes:
   wol-socket:

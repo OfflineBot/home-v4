@@ -4,9 +4,8 @@ import (
 	"os"
 
 	"home-v4/core/auth"
-	"home-v4/dhbw/connections"
-	"home-v4/core/db"
 	"home-v4/core/calendar"
+	"home-v4/core/db"
 	"home-v4/core/storage"
 	"home-v4/core/syncer"
 	store "home-v4/private/admin/store"
@@ -32,6 +31,10 @@ type Overview struct {
 	Storage StorageUsage      `json:"storage"`
 }
 
+// The dhbw backend declares this feed; the overview only says whether the
+// user picked a course in it.
+const timetableFeed = "timetable"
+
 type Connections struct {
 	Name      bool `json:"name"`
 	Dualis    bool `json:"dualis"`
@@ -41,13 +44,13 @@ type Connections struct {
 }
 
 type UserDetail struct {
-	User         auth.UserSummary   `json:"user"`
-	Connections  Connections        `json:"connections"`
-	DualisGuard  *connections.Guard `json:"dualis_guard"`
-	Sync         []syncer.State     `json:"sync"`
-	Sessions     []auth.Session     `json:"sessions"`
-	Data         *store.DataCounts  `json:"data"`
-	StorageBytes int64              `json:"storage_bytes"`
+	User         auth.UserSummary  `json:"user"`
+	Connections  Connections       `json:"connections"`
+	DualisGuard  *store.Guard      `json:"dualis_guard"`
+	Sync         []syncer.State    `json:"sync"`
+	Sessions     []auth.Session    `json:"sessions"`
+	Data         *store.DataCounts `json:"data"`
+	StorageBytes int64             `json:"storage_bytes"`
 }
 
 func GetOverview() (*Overview, error) {
@@ -105,22 +108,22 @@ func Detail(name string) (*UserDetail, error) {
 		}
 	}
 
-	status, err := connections.StatusByUser(user.ID)
+	dhbw, err := store.DHBWByUser(db.DB, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	timetable, err := calendar.TimetableCourse(user.ID)
+	course, err := calendar.FeedConfig(user.ID, timetableFeed)
 	if err != nil {
 		return nil, err
 	}
 	detail.Connections = Connections{
-		Name:      status.Name != nil,
-		Dualis:    status.Dualis,
-		Mail:      status.Mail,
-		Moodle:    status.Moodle,
-		Timetable: timetable != nil,
+		Name:      dhbw.Name,
+		Dualis:    dhbw.Dualis,
+		Mail:      dhbw.Mail,
+		Moodle:    dhbw.Moodle,
+		Timetable: course != nil,
 	}
-	detail.DualisGuard = status.DualisGuard
+	detail.DualisGuard = dhbw.Guard
 
 	if detail.Sync, err = syncer.States(user.ID); err != nil {
 		return nil, err
@@ -144,7 +147,7 @@ func ResetDualis(name string) error {
 		return err
 	}
 
-	return connections.ResetDualis(user.ID)
+	return store.ResetDualisGuard(db.DB, user.ID)
 }
 
 func databaseSize() int64 {

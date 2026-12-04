@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"home-v4/core/db"
-	store "home-v4/private/automation/store"
 	"home-v4/libs/n8n"
+	store "home-v4/private/automation/store"
 )
 
 type WorkflowInput struct {

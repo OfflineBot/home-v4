@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"home-v4/core/db"
 	store "home-v4/core/calendar/store"
 	"home-v4/core/clock"
+	"home-v4/core/db"
 )
 
 // Series is one pickable repeating event. Automation triggers name a series by

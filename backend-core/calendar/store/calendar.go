@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"home-v4/core/db"
 )
 
 type CalendarEvent struct {
@@ -100,7 +101,7 @@ func ReplaceAllCalendarEvents(conn *sql.DB, ownerID int64, source string, events
 			e.Room, e.Teacher, e.Kind, e.IsOnline, e.IsCancelled, e.Info})
 	}
 
-	err = execAll(tx, `
+	err = db.ExecAll(tx, `
 		INSERT OR REPLACE INTO calendar_events (owner_id, id, source, start_at, end_at, title, topic,
 			room, teacher, kind, is_online, is_cancelled, info)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)

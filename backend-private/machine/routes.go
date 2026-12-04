@@ -23,7 +23,7 @@ type terminalTarget struct {
 	size      Size
 }
 
-func MachineRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Post("/wakeMachine", wakeMachine).
 		Get("/status", machineStatus)

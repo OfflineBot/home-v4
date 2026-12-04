@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"home-v4/core/db"
 	"time"
 )
 
@@ -95,7 +96,7 @@ func ReplaceGrades(conn *sql.DB, ownerID int64, grades []Grade) error {
 	return tx.Commit()
 }
 
-func scanGrade(row rowScanner) (*Grade, error) {
+func scanGrade(row db.Row) (*Grade, error) {
 	var g Grade
 	var attempts string
 	err := row.Scan(&g.ID, &g.OwnerID, &g.SemesterID, &g.Semester, &g.ModuleID, &g.Name,

@@ -29,10 +29,6 @@ const (
 	maxBodyBytes = fiber.DefaultBodyLimit
 )
 
-// Streamed are the paths that take a body too large to buffer, so an upload
-// goes straight to disk.
-var Streamed []string
-
 func Run(name string, modules []module.Module) {
 	app, err := build(modules)
 	if err != nil {
@@ -78,8 +74,12 @@ func build(modules []module.Module) (*fiber.App, error) {
 	}
 
 	public := []string{healthPath}
+	open := []func(fiber.Ctx) bool{}
 	for _, m := range modules {
 		public = append(public, m.Public...)
+		if m.Open != nil {
+			open = append(open, m.Open)
+		}
 	}
 
 	app := fiber.New(fiber.Config{StreamRequestBody: true})
@@ -89,12 +89,20 @@ func build(modules []module.Module) (*fiber.App, error) {
 		}
 	}
 
+	streamed := []string{}
+	for _, m := range modules {
+		streamed = append(streamed, m.Streamed...)
+	}
+
 	api := app.Group(apiPrefix)
 	api.Get("/health", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
-	api.Use(bufferBody)
-	api.Use(skip.New(authMiddleware, isPublic(public)))
+	api.Use(bufferBody(streamed))
+	api.Use(skip.New(authMiddleware, isPublic(public, open)))
 
 	for _, m := range modules {
+		if m.API != nil {
+			m.API(api)
+		}
 		if m.Routes != nil {
 			m.Routes(api.Group("/" + m.Path))
 		}
@@ -118,9 +126,18 @@ func build(modules []module.Module) (*fiber.App, error) {
 	return app, nil
 }
 
-func isPublic(paths []string) func(fiber.Ctx) bool {
+func isPublic(paths []string, open []func(fiber.Ctx) bool) func(fiber.Ctx) bool {
 	return func(c fiber.Ctx) bool {
-		return slices.Contains(paths, strings.TrimSuffix(c.Path(), "/")) || integration.IsPath(c)
+		if slices.Contains(paths, strings.TrimSuffix(c.Path(), "/")) || integration.IsPath(c) {
+			return true
+		}
+		for _, rule := range open {
+			if rule(c) {
+				return true
+			}
+		}
+
+		return false
 	}
 }
 
@@ -141,21 +158,22 @@ func authMiddleware(c fiber.Ctx) error {
 
 // A streamed body cannot be read twice, and most handlers want it whole, so it
 // is buffered here once for everything but the upload paths.
-func bufferBody(c fiber.Ctx) error {
-	req := c.Request()
-	if !req.IsBodyStream() || slices.Contains(Streamed, c.Path()) {
+func bufferBody(streamed []string) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		req := c.Request()
+		if !req.IsBodyStream() || slices.Contains(streamed, c.Path()) {
+			return c.Next()
+		}
+
+		data, err := io.ReadAll(io.LimitReader(req.BodyStream(), maxBodyBytes+1))
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
+		}
+		if len(data) > maxBodyBytes {
+			return c.Status(fiber.StatusRequestEntityTooLarge).JSON(fiber.Map{"error": "body_too_large"})
+		}
+
+		req.SetBody(data)
 		return c.Next()
 	}
-
-	data, err := io.ReadAll(io.LimitReader(req.BodyStream(), maxBodyBytes+1))
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
-	}
-	if len(data) > maxBodyBytes {
-		return c.Status(fiber.StatusRequestEntityTooLarge).JSON(fiber.Map{"error": "body_too_large"})
-	}
-
-	req.SetBody(data)
-	return c.Next()
 }
-

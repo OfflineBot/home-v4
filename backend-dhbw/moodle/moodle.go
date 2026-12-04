@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"home-v4/dhbw/connections"
 	"home-v4/core/db"
 	"home-v4/core/storage"
+	"home-v4/dhbw/connections"
 	store "home-v4/dhbw/moodle/store"
 	moodlelib "home-v4/libs/moodle"
 )

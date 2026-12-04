@@ -17,7 +17,7 @@ const (
 	automationRunWindow = time.Minute
 )
 
-func AutomationRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	runLimit := limiter.New(limiter.Config{
 		Max:        automationRunMax,
 		Expiration: automationRunWindow,

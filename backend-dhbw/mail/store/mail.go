@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"home-v4/core/db"
 	"strings"
 )
 
@@ -206,7 +207,7 @@ func SetMailRead(conn *sql.DB, ownerID int64, id string, read bool) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func MailMessages(conn *sql.DB, ownerID int64, folder string, filter MailFilter, limit, offset int) ([]MailMessage, int, error) {
@@ -497,7 +498,7 @@ func mailAttachments(conn *sql.DB, where string, args ...any) ([]MailAttachment,
 	return attachments, rows.Err()
 }
 
-func scanMailMessage(row rowScanner) (*MailMessage, error) {
+func scanMailMessage(row db.Row) (*MailMessage, error) {
 	var m MailMessage
 	var to, cc string
 
@@ -549,7 +550,7 @@ func storeRecipients(tx *sql.Tx, ownerID int64, messageID string, recipients []M
 		rows = append(rows, []any{ownerID, messageID, position, r.Kind, r.Name, r.Email})
 	}
 
-	return execAll(tx, `
+	return db.ExecAll(tx, `
 		INSERT INTO mail_recipients (owner_id, message_id, position, kind, name, email)
 		VALUES (?, ?, ?, ?, ?, ?)`, rows)
 }

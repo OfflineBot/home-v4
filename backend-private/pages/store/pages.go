@@ -1,6 +1,10 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"home-v4/core/db"
+)
 
 type Page struct {
 	ID        int64
@@ -48,7 +52,7 @@ func UpdatePage(conn *sql.DB, p Page) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
 func PagesByOwner(conn *sql.DB, ownerID int64) ([]Page, error) {
@@ -80,14 +84,10 @@ func DeletePage(conn *sql.DB, ownerID, id int64) error {
 		return err
 	}
 
-	return affectedOne(result)
+	return db.AffectedOne(result)
 }
 
-func GitRepoByID(conn *sql.DB, id int64) (*GitRepo, error) {
-	return scanGitRepo(conn.QueryRow("SELECT "+gitRepoColumns+" "+gitRepoJoin+" WHERE r.id = ?", id))
-}
-
-func scanPage(row rowScanner) (*Page, error) {
+func scanPage(row db.Row) (*Page, error) {
 	var p Page
 	err := row.Scan(&p.ID, &p.OwnerID, &p.OwnerName, &p.Slug, &p.Name, &p.Source, &p.RepoID, &p.Project, &p.Repo,
 		&p.Ref, &p.Folder, &p.SPA, &p.Enabled, &p.CreatedAt, &p.UpdatedAt)

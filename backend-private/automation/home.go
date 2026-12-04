@@ -2,11 +2,6 @@ package automation
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"database/sql"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -15,12 +10,11 @@ import (
 	"strings"
 	"sync"
 
-	"home-v4/core/db"
 	"home-v4/core/integration"
+	"home-v4/libs/n8n"
+	store "home-v4/private/automation/store"
 	"home-v4/private/lights"
 	"home-v4/private/machine"
-	store "home-v4/private/automation/store"
-	"home-v4/libs/n8n"
 )
 
 type Option struct {
@@ -173,4 +167,3 @@ func backendURL() string {
 	}
 	return defaultBackendURL
 }
-

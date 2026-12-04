@@ -192,4 +192,3 @@ func automationIDs(conn *sql.DB, query string, args ...any) ([]string, error) {
 
 	return ids, rows.Err()
 }
-

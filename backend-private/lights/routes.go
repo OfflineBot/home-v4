@@ -9,7 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func LightRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/list", listLights).
 		Post("/new", newLight).

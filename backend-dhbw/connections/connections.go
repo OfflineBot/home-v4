@@ -4,6 +4,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"database/sql"
+	_ "embed"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -20,6 +21,9 @@ import (
 	"home-v4/libs/email"
 	"home-v4/libs/moodle"
 )
+
+//go:embed schema.sql
+var Schema string
 
 type DHBWAccount = store.DHBWAccount
 

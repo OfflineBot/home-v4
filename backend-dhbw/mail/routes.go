@@ -3,6 +3,7 @@ package mail
 import (
 	"bufio"
 	"errors"
+	"home-v4/core/served"
 	"log/slog"
 	"mime"
 	"strconv"
@@ -18,7 +19,7 @@ import (
 
 const defaultMailFolder = "inbox"
 
-func MailRouter(r fiber.Router) {
+func Router(r fiber.Router) {
 	r.
 		Get("/folders", mailFolders).
 		Get("/messages", mailMessages).
@@ -139,7 +140,7 @@ func mailAttachment(c fiber.Ctx) error {
 		return mailResult(err)
 	}
 
-	return sendStored(c, *attachment.Path, attachment.Filename, attachment.ContentType)
+	return served.Stored(c, *attachment.Path, attachment.Filename, attachment.ContentType)
 }
 
 func mailContacts(c fiber.Ctx) error {
