@@ -63,10 +63,45 @@
   --ctp-crust: #dce0e8;
 }
 
+/* mellow: near-neutral dark grey with pastel accents, mapped onto the same
+   role names. the five tones mellow does not have are mixed from the ones it
+   does, so no accent collapses onto another. */
+:root[data-theme="mellow"],
+[data-theme="mellow"] {
+  color-scheme: dark;
+  --ctp-rosewater: #f0c5a9;
+  --ctp-flamingo: #f591b2;
+  --ctp-pink: #ecaad6;
+  --ctp-mauve: #e29eca;
+  --ctp-red: #f5a191;
+  --ctp-maroon: #ea83a5;
+  --ctp-peach: #ffae9f;
+  --ctp-yellow: #e6b99d;
+  --ctp-green: #90b99f;
+  --ctp-teal: #9dc6ac;
+  --ctp-sky: #cac9dd;
+  --ctp-sapphire: color-mix(in oklab, var(--ctp-blue) 50%, var(--ctp-teal));
+  --ctp-blue: #aca1cf;
+  --ctp-lavender: #b9aeda;
+  --ctp-text: #c9c7cd;
+  --ctp-subtext1: #c1c0d4;
+  --ctp-subtext0: color-mix(in oklab, var(--ctp-subtext1) 50%, var(--ctp-overlay2));
+  --ctp-overlay2: #9998a8;
+  --ctp-overlay1: color-mix(in oklab, var(--ctp-overlay0) 50%, var(--ctp-overlay2));
+  --ctp-overlay0: #757581;
+  --ctp-surface2: #57575f;
+  --ctp-surface1: #3e3e43;
+  --ctp-surface0: #2a2a2d;
+  --ctp-base: #161617;
+  --ctp-mantle: #131314;
+  --ctp-crust: #0f0f10;
+}
+
 /* semantic roles: components use these, never --ctp-* directly.
    each role points at a different tone per theme so contrast holds in both. */
 :root,
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="mellow"] {
   --ui-frame: var(--ctp-mantle);
   --ui-surface: var(--ctp-base);
   --ui-raised: color-mix(in oklab, var(--ctp-base) 50%, var(--ctp-surface0));
@@ -106,7 +141,8 @@
 }
 
 @layer base {
-  [data-theme="dark"] {
+  [data-theme="dark"],
+  [data-theme="mellow"] {
     font-weight: 450;
   }
 }

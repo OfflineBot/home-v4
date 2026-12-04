@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Icon } from "../../components/icons";
 import { Block, Stack } from "../../components/block";
-import { applyTheme, type Theme } from "../../lib/theme";
+import { applyTheme, asTheme, defaultTheme, type Theme } from "../../lib/theme";
 
 const themes: { value: Theme; label: string; flavour: string }[] = [
-  { value: "dark", label: "Mocha", flavour: "Dark" },
-  { value: "light", label: "Latte", flavour: "Light" },
+  { value: "dark", label: "Mocha", flavour: "Catppuccin, dark" },
+  { value: "light", label: "Latte", flavour: "Catppuccin, light" },
+  { value: "mellow", label: "Mellow", flavour: "Neutral grey, dark" },
 ];
 
 // renders in the theme it advertises, not the active one — the palette blocks
@@ -40,11 +41,10 @@ function Preview({ theme }: { theme: Theme }) {
 export default function AppearanceSettings() {
   const [current, setCurrent] = useState<Theme>(() =>
     typeof document === "undefined"
-      ? "dark"
-      : ((document.documentElement.dataset.theme as Theme) ?? "dark"),
+      ? defaultTheme
+      : asTheme(document.documentElement.dataset.theme),
   );
 
-  //TODO: NOT WIRED!
   function choose(theme: Theme) {
     applyTheme(theme);
     setCurrent(theme);

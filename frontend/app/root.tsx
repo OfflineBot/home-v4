@@ -14,7 +14,7 @@ import { Page } from "./components/page";
 import { Block } from "./components/block";
 import { buttonClass } from "./components/setting-row";
 import { isStaleBuildError, reloadOnce } from "./lib/stale-build";
-import { readTheme } from "./lib/theme";
+import { defaultTheme, readTheme } from "./lib/theme";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -41,7 +41,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
 
   return (
-    <html lang="en-GB" data-theme={data?.theme ?? "dark"}>
+    <html lang="en-GB" data-theme={data?.theme ?? defaultTheme}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
