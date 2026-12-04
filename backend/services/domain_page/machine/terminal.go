@@ -46,10 +46,12 @@ const (
 	closeMessage  = 8
 	pingMessage   = 9
 
-	ticketBytes     = 32
-	ticketTTL       = 30 * time.Second
-	maxTickets      = 1000
-	maxSessions     = 4
+	ticketBytes = 32
+	ticketTTL   = 30 * time.Second
+	maxTickets  = 1000
+	// a ceiling against a runaway client, not a budget for the user: one
+	// person opening a handful of terminals must never run into it
+	maxSessions     = 16
 	dialWait        = 5 * time.Second
 	handshakeWindow = 5 * time.Minute
 	answerWait      = 2 * time.Minute

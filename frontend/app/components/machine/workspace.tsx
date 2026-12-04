@@ -261,6 +261,9 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
   }
 
   function reconnect(id: string) {
+    // a password dialog still waiting for the dead link would swallow the one
+    // the new connection asks for
+    dropAsks(id);
     updateTab(id, (tab) => ({
       ...tab,
       opened: true,
@@ -299,6 +302,16 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
           setHasTmux(state.installed);
           setLive(state.sessions);
           storeLive(machine, state.sessions.map((entry) => entry.name));
+          // every session the machine already runs gets a tab, so the bar
+          // answers on its own whether a name opens something or starts it.
+          // The tab is listed, not connected: that still takes a click.
+          setTabs((current) => {
+            const known = new Set(current.map((tab) => tab.session));
+            const extra = state.sessions
+              .filter((entry) => !known.has(entry.name))
+              .map((entry) => newTab(entry.name, false));
+            return extra.length === 0 ? current : [...current, ...extra];
+          });
         },
       });
 
