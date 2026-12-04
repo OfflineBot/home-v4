@@ -45,6 +45,7 @@ func CollectRoutes(r fiber.Router) {
 	domainpage.PublicStoreRouter(r.Group("/public"))
 	domainpage.ExploreRouter(r.Group("/explore"))
 	domainpage.AppRouter(r.Group("/app"))
+	domainpage.SettingsRouter(r.Group("/settings"))
 	integrationRouter(r.Group("/integration"))
 
 	// the hook carries its key in the URL, so it is rate limited by itself

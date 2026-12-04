@@ -14,7 +14,9 @@ import { Page } from "./components/page";
 import { Block } from "./components/block";
 import { buttonClass } from "./components/setting-row";
 import { isStaleBuildError, reloadOnce } from "./lib/stale-build";
-import { defaultTheme, readTheme } from "./lib/theme";
+import { api } from "./lib/api";
+import { readSession } from "./lib/session";
+import { applyTheme, asTheme, defaultTheme, readTheme } from "./lib/theme";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -33,8 +35,20 @@ export const links: Route.LinksFunction = () => [
   },
 ];
 
-export function loader({ request }: Route.LoaderArgs) {
-  return { theme: readTheme(request.headers.get("Cookie")) };
+// Signed in, the account decides, so every browser and the phone agree. The
+// cookie is what a visitor and the first paint go by.
+export async function loader({ request }: Route.LoaderArgs) {
+  const cookie = request.headers.get("Cookie");
+  const token = await readSession(cookie);
+  if (!token) return { theme: readTheme(cookie) };
+
+  const res = await api("/api/settings", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return { theme: readTheme(cookie) };
+
+  const body = (await res.json()) as { theme?: string };
+  return { theme: asTheme(body.theme) };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -58,6 +72,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const theme = data?.theme;
+
+  // keeps the cookie in step with the account, so the login page and the
+  // visitor pages paint in the same flavour
+  useEffect(() => {
+    if (theme) applyTheme(theme);
+  }, [theme]);
+
   return <Outlet />;
 }
 

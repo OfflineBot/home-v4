@@ -1,7 +1,40 @@
 import { useState } from "react";
+import { useFetcher } from "react-router";
+import type { Route } from "./+types/appearance";
 import { Icon } from "../../components/icons";
 import { Block, Stack } from "../../components/block";
-import { applyTheme, asTheme, defaultTheme, type Theme } from "../../lib/theme";
+import { api } from "../../lib/api";
+import { requireToken } from "../../lib/session";
+import { applyTheme, asTheme, type Theme } from "../../lib/theme";
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const token = await requireToken(request);
+  const res = await api("/api/settings", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = res.ok ? ((await res.json()) as { theme?: string }) : null;
+
+  return { theme: asTheme(body?.theme) };
+}
+
+// The choice belongs to the account, not to this browser: a new browser or a
+// fresh phone starts in the flavour set here.
+export async function action({ request }: Route.ActionArgs) {
+  const token = await requireToken(request);
+  const form = await request.formData();
+  const theme = asTheme(String(form.get("theme") ?? ""));
+
+  const res = await api("/api/settings/theme", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ theme }),
+  });
+
+  return { theme, saved: res.ok };
+}
 
 const themes: { value: Theme; label: string; flavour: string }[] = [
   { value: "dark", label: "Mocha", flavour: "Catppuccin, dark" },
@@ -38,21 +71,32 @@ function Preview({ theme }: { theme: Theme }) {
   );
 }
 
-export default function AppearanceSettings() {
-  const [current, setCurrent] = useState<Theme>(() =>
-    typeof document === "undefined"
-      ? defaultTheme
-      : asTheme(document.documentElement.dataset.theme),
-  );
+export default function AppearanceSettings({
+  loaderData,
+}: Route.ComponentProps) {
+  const fetcher = useFetcher<typeof action>();
+  const [current, setCurrent] = useState<Theme>(loaderData.theme);
+  const failed = fetcher.data?.saved === false;
 
   function choose(theme: Theme) {
+    // the page switches at once and the account follows in the background
     applyTheme(theme);
     setCurrent(theme);
+    fetcher.submit({ theme }, { method: "post" });
   }
 
   return (
     <Stack>
-      <Block title="Color theme">
+      <Block
+        title="Color theme"
+        status={
+          failed ? (
+            <span className="ml-auto text-xs text-ui-danger">
+              Not saved to the account.
+            </span>
+          ) : undefined
+        }
+      >
         <div className="flex flex-wrap gap-3">
           {themes.map((theme) => {
             const active = current === theme.value;
