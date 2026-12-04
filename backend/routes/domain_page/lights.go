@@ -274,14 +274,15 @@ func currentLightScene(c fiber.Ctx) error {
 
 func startLightSleep(c fiber.Ctx) error {
 	var body struct {
-		Minutes int  `json:"minutes"`
-		Fade    bool `json:"fade"`
+		Minutes int    `json:"minutes"`
+		Fade    bool   `json:"fade"`
+		Shelly  string `json:"shelly"`
 	}
 	if err := c.Bind().JSON(&body); err != nil {
 		return lightError(c, fiber.StatusBadRequest, "invalid_body")
 	}
 
-	result, err := lights.StartSleep(lightUser(c), body.Minutes, body.Fade)
+	result, err := lights.StartSleep(lightUser(c), body.Minutes, body.Fade, body.Shelly)
 	if err != nil {
 		return lightResult(c, err)
 	}

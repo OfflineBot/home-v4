@@ -22,14 +22,20 @@ const (
 	SceneOff   = "off"
 	SceneLED   = "led"
 	SceneNoLED = "no_led"
+
+	// where a relay sits in a countdown: it cannot dim, so it either drops out
+	// at the start and leaves the strips fading alone, or at the very end
+	ShellyBefore = "before"
+	ShellyAfter  = "after"
 )
 
 var (
 	ErrUnknownScene = errors.New("unknown scene")
 	ErrUnknownKind  = errors.New("unknown device kind")
 
-	Scenes = []string{SceneAll, SceneOff, SceneLED, SceneNoLED}
-	Kinds  = []string{KindWLED, KindShelly}
+	Scenes      = []string{SceneAll, SceneOff, SceneLED, SceneNoLED}
+	Kinds       = []string{KindWLED, KindShelly}
+	ShellyModes = []string{ShellyBefore, ShellyAfter}
 
 	shellyClient = shelly.New()
 )
@@ -323,7 +329,7 @@ func readStates(list []Light, stored map[int64]store.LightProfile) map[int64]rea
 }
 
 func readLight(light Light, kind string) (reading, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 	defer cancel()
 
 	if kind == KindShelly {
@@ -375,7 +381,10 @@ const (
 	nightlightFade    = 1
 )
 
-var ErrInvalidSleep = errors.New("invalid sleep duration")
+var (
+	ErrInvalidSleep = errors.New("invalid sleep duration")
+	ErrNoCountdown  = errors.New("device did not take the countdown")
+)
 
 // Sleep asks every light that is on to switch itself off after the delay. The
 // countdown deliberately runs on the devices — wled has a nightlight, shelly a
@@ -383,12 +392,19 @@ var ErrInvalidSleep = errors.New("invalid sleep duration")
 type Sleep struct {
 	Minutes int     `json:"minutes"`
 	Fade    bool    `json:"fade"`
+	Shelly  string  `json:"shelly"`
 	Armed   int     `json:"armed"`
 	Failed  []int64 `json:"failed"`
 }
 
-func StartSleep(userID int64, minutes int, fade bool) (*Sleep, error) {
+func StartSleep(userID int64, minutes int, fade bool, shelly string) (*Sleep, error) {
 	if minutes < minSleepMinutes || minutes > maxSleepMinutes {
+		return nil, ErrInvalidSleep
+	}
+	if shelly == "" {
+		shelly = ShellyAfter
+	}
+	if !slices.Contains(ShellyModes, shelly) {
 		return nil, ErrInvalidSleep
 	}
 
@@ -403,7 +419,7 @@ func StartSleep(userID int64, minutes int, fade bool) (*Sleep, error) {
 	}
 
 	actual := readStates(list, stored)
-	result := &Sleep{Minutes: minutes, Fade: fade, Failed: []int64{}}
+	result := &Sleep{Minutes: minutes, Fade: fade, Shelly: shelly, Failed: []int64{}}
 
 	var mutex sync.Mutex
 	var group sync.WaitGroup
@@ -417,7 +433,7 @@ func StartSleep(userID int64, minutes int, fade bool) (*Sleep, error) {
 		go func(light Light, kind string) {
 			defer group.Done()
 
-			err := armSleep(light, kind, minutes, fade)
+			err := armSleep(light, kind, minutes, fade, shelly)
 
 			mutex.Lock()
 			defer mutex.Unlock()
@@ -484,13 +500,31 @@ func CancelSleep(userID int64, only []int64) (*Sleep, error) {
 	return result, nil
 }
 
-func armSleep(light Light, kind string, minutes int, fade bool) error {
+func armSleep(light Light, kind string, minutes int, fade bool, shelly string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 	defer cancel()
 
 	if kind == KindShelly {
+		if shelly == ShellyBefore {
+			return shellyClient.Set(ctx, light.URL, false)
+		}
+
 		// a relay has nothing to dim, so it simply drops out at the end
-		return shellyClient.OffAfter(ctx, light.URL, time.Duration(minutes)*time.Minute)
+		if err := shellyClient.OffAfter(ctx, light.URL, time.Duration(minutes)*time.Minute); err != nil {
+			return err
+		}
+
+		// a plug that swallowed the countdown would stay lit all night, so it
+		// is read back instead of trusted
+		state, err := shellyClient.State(ctx, light.URL)
+		if err != nil {
+			return err
+		}
+		if state.Remaining <= 0 {
+			return ErrNoCountdown
+		}
+
+		return nil
 	}
 
 	mode := nightlightInstant

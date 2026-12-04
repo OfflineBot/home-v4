@@ -4,9 +4,15 @@ import "testing"
 
 func TestSleepDurationIsBounded(t *testing.T) {
 	for _, minutes := range []int{0, -5, 256, 1000} {
-		if _, err := StartSleep(1, minutes, true); err != ErrInvalidSleep {
+		if _, err := StartSleep(1, minutes, true, ShellyAfter); err != ErrInvalidSleep {
 			t.Errorf("StartSleep(%d) = %v; want ErrInvalidSleep", minutes, err)
 		}
+	}
+}
+
+func TestUnknownShellyModeIsRefused(t *testing.T) {
+	if _, err := StartSleep(1, 4, true, "whenever"); err != ErrInvalidSleep {
+		t.Errorf("StartSleep with an unknown shelly mode = %v; want ErrInvalidSleep", err)
 	}
 }
 

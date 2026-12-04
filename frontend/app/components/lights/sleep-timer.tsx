@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 import { Block } from "../block";
 import { Icon } from "../icons";
-import {
-  buttonClass,
-  inputClass,
-  primaryButtonClass,
-} from "../setting-row";
+import { buttonClass, inputClass, primaryButtonClass } from "../setting-row";
 import {
   lightsApi,
   maxSleepMinutes,
   minSleepMinutes,
+  shellyModes,
+  type ShellyMode,
   type SleepTimerEntry,
 } from "../../lib/light";
 
@@ -61,8 +59,8 @@ type SleepTimerProps = {
 export function SleepTimer({ timers, onFailure, onChanged }: SleepTimerProps) {
   const [minutes, setMinutes] = useState("30");
   const [fade, setFade] = useState(true);
+  const [shelly, setShelly] = useState<ShellyMode>("after");
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
   const left = useCountdown(timers);
 
   const wanted = Number(minutes);
@@ -71,14 +69,10 @@ export function SleepTimer({ timers, onFailure, onChanged }: SleepTimerProps) {
     wanted >= minSleepMinutes &&
     wanted <= maxSleepMinutes;
 
-  // with a countdown running the form stays folded away: an extra tap on
-  // Start would silently restart the timer instead of doing nothing
-  const showForm = timers.length === 0 || editing;
-
   async function run(next: number | null, lights?: number[]) {
     setBusy(true);
     try {
-      const result = await lightsApi.sleep(next, fade, lights);
+      const result = await lightsApi.sleep(next, fade, shelly, lights);
       if (next !== null && result.armed === 0) {
         onFailure("No light is on.");
       }
@@ -89,7 +83,6 @@ export function SleepTimer({ timers, onFailure, onChanged }: SleepTimerProps) {
             : `${result.failed.length} lights did not take the timer.`,
         );
       }
-      setEditing(false);
       onChanged();
     } catch {
       onFailure("The lights could not be reached.");
@@ -101,34 +94,27 @@ export function SleepTimer({ timers, onFailure, onChanged }: SleepTimerProps) {
   return (
     <Block title="Sleep timer">
       {timers.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="mb-3 flex flex-col gap-2">
           {timers.map((timer) => (
             <li
               key={timer.lights.join("-")}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-ui-border-soft bg-ui-surface p-3"
+              className="flex items-center gap-3 rounded-lg border border-ui-border-soft bg-ui-surface px-3 py-2"
             >
               <Icon
                 name="clock"
-                className="size-5 shrink-0 text-[var(--accent)]"
+                className="size-4 shrink-0 text-[var(--accent)]"
               />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ui-fg">
-                  {timer.name}
-                </span>
-                <span className="block text-xs text-ui-fg-muted">
-                  {timer.fade
-                    ? "dimming down the whole time"
-                    : "switches off at the end"}
-                </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-ui-fg">
+                {timer.name}
               </span>
-              <span className="text-lg text-ui-fg tabular-nums">
+              <span className="text-base text-ui-fg tabular-nums">
                 {remainingLabel(left(timer.sleep_in))}
               </span>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => run(null, timer.lights)}
-                className={`${buttonClass} h-10 w-full px-5 sm:w-auto`}
+                className={`${buttonClass} h-8 px-3`}
               >
                 Stop
               </button>
@@ -137,60 +123,59 @@ export function SleepTimer({ timers, onFailure, onChanged }: SleepTimerProps) {
         </ul>
       )}
 
-      {showForm ? (
-        <>
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-xs text-ui-fg-muted">Minutes</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={minSleepMinutes}
-                max={maxSleepMinutes}
-                value={minutes}
-                onChange={(event) => setMinutes(event.target.value)}
-                className={`${inputClass} w-24 tabular-nums`}
-              />
-            </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="number"
+          inputMode="numeric"
+          aria-label="Minutes"
+          min={minSleepMinutes}
+          max={maxSleepMinutes}
+          value={minutes}
+          onChange={(event) => setMinutes(event.target.value)}
+          className={`${inputClass} h-10 w-16 tabular-nums`}
+        />
+        <span className="text-sm text-ui-fg-muted">min</span>
 
-            <label className="flex items-center gap-2 pb-2 text-sm text-ui-fg-muted">
-              <input
-                type="checkbox"
-                checked={fade}
-                onChange={(event) => setFade(event.target.checked)}
-                className="size-4 accent-ctp-mauve"
-              />
-              Fade out slowly
-            </label>
-
-            <button
-              type="button"
-              disabled={busy || !valid}
-              onClick={() => run(wanted)}
-              className={`${primaryButtonClass} ml-auto inline-flex items-center gap-1.5`}
-            >
-              <Icon name="power" className="size-4" />
-              {busy ? "Arming…" : timers.length > 0 ? "Replace" : "Start"}
-            </button>
-          </div>
-
-          <p className="mt-2 text-xs text-ui-fg-faint">
-            {minSleepMinutes} to {maxSleepMinutes} minutes. A fade dims the
-            strips down over the whole time and reaches nothing at the end;
-            without it they stay bright and drop out at once. Plugs cannot dim
-            either way. The countdown runs on the devices, so it keeps going
-            when this page is closed.
-          </p>
-        </>
-      ) : (
         <button
           type="button"
-          onClick={() => setEditing(true)}
-          className={`${buttonClass} mt-3`}
+          aria-pressed={fade}
+          onClick={() => setFade(!fade)}
+          className={`${buttonClass} h-10 px-3 ${
+            fade ? "border-[var(--accent)] text-[var(--accent-fg)]" : ""
+          }`}
         >
-          New timer
+          Fade
         </button>
-      )}
+
+        <span className="flex items-center gap-1 rounded-md border border-ui-border bg-ui-field p-1">
+          <span className="px-1 text-xs text-ui-fg-muted">Shelly</span>
+          {shellyModes.map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              aria-pressed={shelly === mode.value}
+              onClick={() => setShelly(mode.value)}
+              className={`h-8 cursor-pointer rounded px-2.5 text-sm transition-colors ${
+                shelly === mode.value
+                  ? "bg-ui-raised font-medium text-[var(--accent-fg)]"
+                  : "text-ui-fg-muted hover:text-ui-fg"
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </span>
+
+        <button
+          type="button"
+          disabled={busy || !valid}
+          onClick={() => run(wanted)}
+          className={`${primaryButtonClass} ml-auto inline-flex h-10 items-center gap-1.5`}
+        >
+          <Icon name="power" className="size-4" />
+          {busy ? "Arming…" : timers.length > 0 ? "Replace" : "Start"}
+        </button>
+      </div>
     </Block>
   );
 }

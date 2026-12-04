@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/lights";
 import { Block, Stack } from "../components/block";
@@ -9,7 +9,12 @@ import { useLights } from "../components/lights/use-lights";
 import { Page } from "../components/page";
 import { buttonClass, primaryButtonClass } from "../components/setting-row";
 import { Toast } from "../components/toast";
-import { lightsApi, type Light, type SleepTimerEntry } from "../lib/light";
+import {
+  applyGraceMs,
+  lightsApi,
+  type Light,
+  type SleepTimerEntry,
+} from "../lib/light";
 import { listLights } from "../lib/light.server";
 import { navColor } from "../lib/nav";
 import { requireToken } from "../lib/session";
@@ -33,9 +38,35 @@ function LightsBoard({ lights }: { lights: Light[] }) {
   const reachable = list.filter(
     (entry) => entry.status === "ready" && entry.state,
   );
+  const asking = list.some((entry) => entry.status === "loading");
+  const latest = useRef(entries);
+  latest.current = entries;
 
-  function switchAll(on: boolean) {
-    for (const entry of reachable) apply(entry.light.id, { on });
+  // The devices are asked in the background, so the buttons do not wait for
+  // them: a press while nobody has answered yet holds on for a moment and
+  // then switches whatever is there. Only once every light has refused does
+  // the button go grey.
+  async function switchAll(on: boolean) {
+    const until = Date.now() + applyGraceMs;
+
+    for (;;) {
+      const ready = lights
+        .map((light) => latest.current[light.id])
+        .filter((entry) => entry?.status === "ready" && entry.state);
+
+      if (ready.length > 0) {
+        for (const entry of ready) apply(entry.light.id, { on });
+        return;
+      }
+      if (Date.now() >= until) {
+        setFailure((current) => ({
+          message: "No light answered.",
+          attempt: current.attempt + 1,
+        }));
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
 
   const readSleep = useCallback(async () => {
@@ -56,8 +87,8 @@ function LightsBoard({ lights }: { lights: Light[] }) {
         <>
           <button
             type="button"
-            disabled={reachable.length === 0}
-            onClick={() => switchAll(false)}
+            disabled={!asking && reachable.length === 0}
+            onClick={() => void switchAll(false)}
             className={`${buttonClass} inline-flex items-center gap-1.5`}
           >
             <Icon name="power" className="size-4" />
@@ -65,8 +96,8 @@ function LightsBoard({ lights }: { lights: Light[] }) {
           </button>
           <button
             type="button"
-            disabled={reachable.length === 0}
-            onClick={() => switchAll(true)}
+            disabled={!asking && reachable.length === 0}
+            onClick={() => void switchAll(true)}
             className={`${primaryButtonClass} inline-flex items-center gap-1.5`}
           >
             <Icon name="lights" className="size-4" />

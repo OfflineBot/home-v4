@@ -108,11 +108,14 @@ type device interface {
 }
 
 const (
-	maxName        = 100
-	maxPresetName  = 32
-	maxQuickLabel  = 8
-	maxColors      = 3
-	callTimeout    = 8 * time.Second
+	maxName       = 100
+	maxPresetName = 32
+	maxQuickLabel = 8
+	maxColors     = 3
+	callTimeout   = 8 * time.Second
+	// reading every device only to find out whether an action is possible must
+	// not hold the page up: an unreachable light is simply left out
+	probeTimeout   = 2 * time.Second
 	maxPreset      = 250
 	maxByte        = 255
 	solidEffect    = 0

@@ -1,6 +1,11 @@
 import type { Route } from "./+types/lights.api";
 import { api } from "../lib/api";
-import { changeKeys, scenes, type LightChange } from "../lib/light";
+import {
+  changeKeys,
+  scenes,
+  shellyModes,
+  type LightChange,
+} from "../lib/light";
 import { requireToken } from "../lib/session";
 
 const base = "/api/lights";
@@ -79,7 +84,12 @@ export async function action({ request }: Route.ActionArgs) {
     id?: unknown;
     change?: unknown;
     scene?: unknown;
-    sleep?: { minutes?: unknown; fade?: unknown; lights?: unknown };
+    sleep?: {
+      minutes?: unknown;
+      fade?: unknown;
+      shelly?: unknown;
+      lights?: unknown;
+    };
   } | null;
 
   // a null duration cancels; the timer itself runs on the devices
@@ -101,6 +111,9 @@ export async function action({ request }: Route.ActionArgs) {
         body: JSON.stringify({
           minutes,
           fade: body.sleep.fade === true,
+          shelly: shellyModes.some((mode) => mode.value === body.sleep?.shelly)
+            ? body.sleep.shelly
+            : "after",
           lights: Array.isArray(body.sleep.lights)
             ? body.sleep.lights.map(lightId).filter((id) => id !== null)
             : [],

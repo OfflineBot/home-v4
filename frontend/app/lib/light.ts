@@ -265,9 +265,22 @@ export type SceneStatus = {
 export type SleepResult = {
   minutes: number;
   fade: boolean;
+  shelly: ShellyMode;
   armed: number;
   failed: number[];
 };
+
+// a plug cannot dim, so it either drops out at the start and leaves the strips
+// fading alone, or at the very end of the countdown
+export type ShellyMode = "before" | "after";
+export const shellyModes: { value: ShellyMode; label: string }[] = [
+  { value: "before", label: "Before" },
+  { value: "after", label: "After" },
+];
+
+// how long an action waits for the first light to answer before it gives up:
+// the buttons stay usable while the devices are still being asked
+export const applyGraceMs = 2000;
 
 export const minSleepMinutes = 1;
 export const maxSleepMinutes = 255;
@@ -302,13 +315,18 @@ export const lightsApi = {
     }
   },
 
-  async sleep(minutes: number | null, fade = false, lights?: number[]) {
+  async sleep(
+    minutes: number | null,
+    fade = false,
+    shelly: ShellyMode = "after",
+    lights?: number[],
+  ) {
     let res: Response;
     try {
       res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sleep: { minutes, fade, lights } }),
+        body: JSON.stringify({ sleep: { minutes, fade, shelly, lights } }),
       });
     } catch {
       throw new LightRequestError("unreachable_backend", 0);
