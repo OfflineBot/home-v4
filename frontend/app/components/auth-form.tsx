@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Form, Link, useNavigation, useSubmit } from "react-router";
 import { hashPassword, minPasswordLength } from "../lib/password";
 import { CodeInput } from "./code-input";
-import { ThemeSwitch } from "./theme-switch";
 import { Toast } from "./toast";
 
 const field =
@@ -157,10 +156,6 @@ export function AuthForm({
           Explore
         </Link>
       </p>
-
-      <div className="mt-5">
-        <ThemeSwitch />
-      </div>
     </>
   );
 }

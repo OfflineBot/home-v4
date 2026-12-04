@@ -8,8 +8,8 @@ const labels: Record<Theme, string> = {
 };
 
 // Before a sign in nobody knows whose browser this is, so the account default
-// cannot decide yet: the flavour picked here rides along in the cookie until
-// the account takes over.
+// cannot decide yet: what is picked here rides along in the cookie until the
+// account takes over.
 export function ThemeSwitch() {
   const [theme, setTheme] = useState<Theme>("dark");
 
@@ -17,32 +17,22 @@ export function ThemeSwitch() {
     setTheme(asTheme(document.documentElement.dataset.theme));
   }, []);
 
-  function choose(next: Theme) {
-    applyTheme(next);
-    setTheme(next);
-  }
-
   return (
-    <div
-      className="flex items-center justify-center gap-1 rounded-md border border-ui-border p-1"
-      role="group"
+    <select
       aria-label="Color theme"
+      value={theme}
+      onChange={(event) => {
+        const next = asTheme(event.target.value);
+        applyTheme(next);
+        setTheme(next);
+      }}
+      className="h-7 cursor-pointer rounded-md border border-ui-border bg-transparent px-2 text-xs text-ui-fg-faint outline-none hover:text-ui-fg focus-visible:ring-2 focus-visible:ring-ui-ring"
     >
       {themeNames.map((name) => (
-        <button
-          key={name}
-          type="button"
-          onClick={() => choose(name)}
-          aria-pressed={theme === name}
-          className={`h-7 flex-1 cursor-pointer rounded px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ui-ring ${
-            theme === name
-              ? "bg-ui-hover font-medium text-ui-fg"
-              : "text-ui-fg-faint hover:text-ui-fg"
-          }`}
-        >
+        <option key={name} value={name} className="bg-ui-surface text-ui-fg">
           {labels[name]}
-        </button>
+        </option>
       ))}
-    </div>
+    </select>
   );
 }
