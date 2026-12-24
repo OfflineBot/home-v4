@@ -38,6 +38,10 @@ func Setup() error {
 		return fmt.Errorf("Database setup failed with error: %w", err)
 	}
 
+	if err := calendar.Migrate(); err != nil {
+		return fmt.Errorf("Calendar migration failed with error: %w", err)
+	}
+
 	if err := storage.Setup(); err != nil {
 		return fmt.Errorf("Storage setup failed with error: %w", err)
 	}

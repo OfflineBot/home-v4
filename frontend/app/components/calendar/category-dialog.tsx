@@ -17,6 +17,8 @@ type CategoryDialogProps = {
   onClose: () => void;
   onSave: (draft: CategoryDraft) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onShare: (id: string, user: string, canEdit: boolean) => Promise<void>;
+  onUnshare: (id: string, user: string) => Promise<void>;
 };
 
 function freshDraft(categories: CalendarCategory[]): CategoryDraft {
@@ -35,9 +37,13 @@ export function CategoryDialog({
   onClose,
   onSave,
   onDelete,
+  onShare,
+  onUnshare,
 }: CategoryDialogProps) {
   const [editing, setEditing] = useState<CategoryDraft | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null);
+  const shared = categories.find((category) => category.id === sharing);
 
   useEffect(() => {
     if (open && adding) setEditing(freshDraft(categories));
@@ -46,11 +52,13 @@ export function CategoryDialog({
   function close() {
     setEditing(null);
     setConfirming(null);
+    setSharing(null);
     onClose();
   }
 
   function add() {
     setConfirming(null);
+    setSharing(null);
     setEditing(freshDraft(categories));
   }
 
@@ -72,17 +80,45 @@ export function CategoryDialog({
                     DHBW timetable
                   </span>
                 )}
+                {category.shared_by && (
+                  <span className="ml-2 text-xs text-ui-fg-muted">
+                    from {category.shared_by} ·{" "}
+                    {category.can_edit ? "can edit" : "view only"}
+                  </span>
+                )}
+                {!!category.shares?.length && (
+                  <span className="ml-2 text-xs text-ui-fg-muted">
+                    shared with {category.shares.length}
+                  </span>
+                )}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirming(null);
-                  setEditing(category);
-                }}
-                className={`${buttonClass} h-8`}
-              >
-                Edit
-              </button>
+              {category.owned !== false && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirming(null);
+                    setSharing(null);
+                    setEditing(category);
+                  }}
+                  className={`${buttonClass} h-8`}
+                >
+                  Edit
+                </button>
+              )}
+              {category.owned !== false && !category.source && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirming(null);
+                    setEditing(null);
+                    setSharing(sharing === category.id ? null : category.id);
+                  }}
+                  aria-expanded={sharing === category.id}
+                  className={`${buttonClass} h-8`}
+                >
+                  Share
+                </button>
+              )}
               {!category.source && (
                 <button
                   type="button"
@@ -97,7 +133,13 @@ export function CategoryDialog({
                   }}
                   className={`${dangerButtonClass} h-8`}
                 >
-                  {confirming === category.id ? "Delete with events" : "Delete"}
+                  {category.owned === false
+                    ? confirming === category.id
+                      ? "Really leave"
+                      : "Leave"
+                    : confirming === category.id
+                      ? "Delete with events"
+                      : "Delete"}
                 </button>
               )}
             </li>
@@ -105,7 +147,17 @@ export function CategoryDialog({
         </ul>
       )}
 
-      {editing ? (
+      {shared && (
+        <SharePanel
+          key={shared.id}
+          category={shared}
+          onShare={(user, canEdit) => onShare(shared.id, user, canEdit)}
+          onUnshare={(user) => onUnshare(shared.id, user)}
+          onDone={() => setSharing(null)}
+        />
+      )}
+
+      {shared ? null : editing ? (
         <CategoryForm
           key={editing.id ?? "new"}
           draft={editing}
@@ -201,5 +253,124 @@ function CategoryForm({ draft, onSave, onCancel }: CategoryFormProps) {
         </button>
       </div>
     </form>
+  );
+}
+
+type SharePanelProps = {
+  category: CalendarCategory;
+  onShare: (user: string, canEdit: boolean) => Promise<void>;
+  onUnshare: (user: string) => Promise<void>;
+  onDone: () => void;
+};
+
+function SharePanel({ category, onShare, onUnshare, onDone }: SharePanelProps) {
+  const [user, setUser] = useState("");
+  const [canEdit, setCanEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const shares = category.shares ?? [];
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await action();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const name = user.trim();
+    if (!name) return;
+    if (await run(() => onShare(name, canEdit))) setUser("");
+  }
+
+  return (
+    <div
+      style={accentVars(category.color)}
+      className="flex flex-col gap-3 rounded-lg border border-ui-border-soft bg-ui-surface p-3"
+    >
+      <p className="text-sm text-ui-fg">
+        Share <span className="font-medium">{category.name}</span>
+      </p>
+
+      {shares.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-ui-border-soft">
+          {shares.map((share) => (
+            <li key={share.user} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 flex-1 truncate text-sm text-ui-fg">
+                {share.user}
+              </span>
+              <select
+                value={share.can_edit ? "edit" : "view"}
+                disabled={busy}
+                aria-label={`Rights of ${share.user}`}
+                onChange={(event) =>
+                  run(() => onShare(share.user, event.target.value === "edit"))
+                }
+                className={`${inputClass} h-8 w-auto`}
+              >
+                <option value="view">View</option>
+                <option value="edit">Edit</option>
+              </select>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(() => onUnshare(share.user))}
+                className={`${dangerButtonClass} h-8`}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-ui-fg-muted">Not shared with anyone yet.</p>
+      )}
+
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+        <div className="min-w-40 flex-1">
+          <Field label="User">
+            <input
+              value={user}
+              onChange={(event) => setUser(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              placeholder="username"
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <Field label="Rights">
+          <select
+            value={canEdit ? "edit" : "view"}
+            onChange={(event) => setCanEdit(event.target.value === "edit")}
+            className={`${inputClass} w-auto`}
+          >
+            <option value="view">View</option>
+            <option value="edit">Edit</option>
+          </select>
+        </Field>
+        <button
+          type="submit"
+          disabled={busy || user.trim() === ""}
+          className={primaryButtonClass}
+        >
+          Share
+        </button>
+      </form>
+
+      <p className="text-xs text-ui-fg-muted">
+        They see every event in this category. With edit they can add, change
+        and remove events in it.
+      </p>
+
+      <button type="button" onClick={onDone} className={`${buttonClass} w-fit`}>
+        Done
+      </button>
+    </div>
   );
 }

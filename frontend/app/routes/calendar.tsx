@@ -166,15 +166,23 @@ export default function Calendar({ loaderData }: Route.ComponentProps) {
 
     const start = Math.min(minutes, latestStart);
     const key = formatDay(day);
+    const writable = categories.filter(
+      (entry) => !entry.source && entry.can_edit !== false,
+    );
+    if (writable.length === 0) {
+      setManaging("add");
+      return;
+    }
     const category =
-      categories.find((entry) => !entry.source && !entry.hidden) ??
-      categories.find((entry) => !entry.hidden) ??
-      categories[0];
+      writable.find((entry) => !entry.hidden && entry.owned !== false) ??
+      writable.find((entry) => !entry.hidden) ??
+      writable[0];
 
     setDraft({
       source: "custom",
       title: "",
       categoryId: category.id,
+      categoryIds: [category.id],
       start: `${key}T${formatTime(start)}`,
       end: `${key}T${formatTime(Math.min(start + defaultLength, latestEnd))}`,
       room: "",
@@ -240,6 +248,24 @@ export default function Calendar({ loaderData }: Route.ComponentProps) {
       refresh();
     } catch (error) {
       fail(error);
+    }
+  }
+
+  async function shareCategory(id: string, user: string, canEdit: boolean) {
+    try {
+      upsertCategory(await calendarApi.shareCategory(id, user, canEdit));
+    } catch (error) {
+      fail(error);
+      throw error;
+    }
+  }
+
+  async function unshareCategory(id: string, user: string) {
+    try {
+      upsertCategory(await calendarApi.unshareCategory(id, user));
+    } catch (error) {
+      fail(error);
+      throw error;
     }
   }
 
@@ -315,6 +341,8 @@ export default function Calendar({ loaderData }: Route.ComponentProps) {
         onClose={() => setManaging(null)}
         onSave={saveCategory}
         onDelete={deleteCategory}
+        onShare={shareCategory}
+        onUnshare={unshareCategory}
       />
       <Toast
         key={failure.attempt}

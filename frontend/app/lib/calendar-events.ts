@@ -15,7 +15,14 @@ export type CalendarCategory = {
   color: string;
   source?: string;
   hidden: boolean;
+  // false for a category someone else shares with this user
+  owned?: boolean;
+  can_edit?: boolean;
+  shared_by?: string;
+  shares?: CategoryShare[];
 };
+
+export type CategoryShare = { user: string; can_edit: boolean };
 
 export type CalendarEvent = {
   id: string;
@@ -23,10 +30,14 @@ export type CalendarEvent = {
   title: string;
   start: string;
   end: string;
+  // the first of categoryIds, kept for places that show one color
   categoryId: string;
+  categoryIds: string[];
   room: string;
   description: string;
   mark: EventMark;
+  canEdit?: boolean;
+  sharedBy?: string;
   teacher?: string;
   kind?: string;
   online?: boolean;
@@ -58,6 +69,9 @@ type CalendarItem = {
   id: string;
   source: string;
   category_id: string;
+  category_ids?: string[];
+  can_edit?: boolean;
+  shared_by?: string;
   title: string;
   start: string;
   end: string;
@@ -77,7 +91,9 @@ const errorMessages: Record<string, string> = {
   invalid_category: "The name or the color is not valid.",
   invalid_mark: "This mark is not valid.",
   invalid_repeat: `Repeat between ${minRepeatWeeks} and ${maxRepeatWeeks} weeks.`,
-  protected: "The DHBW timetable category cannot be deleted.",
+  protected: "The DHBW timetable category cannot be deleted or shared.",
+  forbidden: "You can only view this entry.",
+  unknown_user: "There is no user with this name.",
   not_found: "This entry no longer exists.",
 };
 
@@ -95,6 +111,9 @@ function fromItem(item: CalendarItem): CalendarEvent {
     start: zonedStamp(new Date(item.start)),
     end: zonedStamp(new Date(item.end)),
     categoryId: item.category_id,
+    categoryIds: item.category_ids?.length ? item.category_ids : [item.category_id],
+    canEdit: item.can_edit ?? item.source === "custom",
+    sharedBy: item.shared_by,
     room: item.room,
     description: item.description,
     mark: item.mark,
@@ -141,7 +160,8 @@ export const calendarApi = {
       intent: "save-event",
       event: {
         id: draft.id ?? "",
-        category_id: draft.categoryId,
+        category_id: draft.categoryIds[0] ?? draft.categoryId,
+        category_ids: draft.categoryIds,
         title: draft.title,
         start: draft.start,
         end: draft.end,
@@ -177,6 +197,14 @@ export const calendarApi = {
 
   deleteCategory(id: string) {
     return send({ intent: "delete-category", id });
+  },
+
+  shareCategory(id: string, user: string, canEdit: boolean) {
+    return send<CalendarCategory>({ intent: "share-category", id, user, can_edit: canEdit });
+  },
+
+  unshareCategory(id: string, user: string) {
+    return send<CalendarCategory>({ intent: "unshare-category", id, user });
   },
 };
 
@@ -232,7 +260,7 @@ export function eventsOn(
     .filter(
       (event) =>
         event.start.startsWith(key) &&
-        categories.has(event.categoryId) &&
+        event.categoryIds.some((id) => categories.has(id)) &&
         (showHidden || event.mark !== "hidden"),
     )
     .sort((a, b) => a.start.localeCompare(b.start));
@@ -269,4 +297,16 @@ export function layoutDay(events: CalendarEvent[]) {
   closeCluster();
 
   return placed;
+}
+
+// eventColor is the color of the first category of the event that is shown.
+export function eventColor(
+  event: CalendarEvent,
+  categories: Map<string, CalendarCategory>,
+) {
+  for (const id of event.categoryIds) {
+    const category = categories.get(id);
+    if (category) return category.color;
+  }
+  return "overlay2";
 }

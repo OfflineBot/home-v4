@@ -236,6 +236,35 @@ may see. Calendar, automation and lights are always there.
 | `POST /api/admin/links/update` | admin | the same and `id` | `200` the link, `400`, `404` |
 | `POST /api/admin/links/delete` | admin | `id` | `204`, `404` |
 
+## Calendar sharing
+
+An entry can sit in several categories (`calendar_entry_categories`), and a
+category can be shared with other users (`calendar_shares`), each share either
+view only or with edit rights.
+
+- The recipient sees a shared category as `s:<owner id>:<category id>`, with
+  `shared_by` and `can_edit`. Its `hidden` switch is their own.
+- They see every entry in it, but only the categories of that entry they can
+  see themselves.
+- Marks are per user: the owner's is on the entry, everyone else's is in
+  `calendar_entry_marks`. A viewer starts from `important` when the owner marked
+  it so, otherwise `normal`.
+- With edit rights a user can create entries in the shared category, change its
+  entries and take them out of it. Deleting removes only the categories they
+  may edit; an entry in no category is gone. Categories they cannot edit stay.
+- Deleting a category deletes the entries that are in no other category.
+  "Delete" on a shared category leaves it for that user only.
+- The DHBW timetable cannot be shared.
+
+| Method | Path | Body |
+| --- | --- | --- |
+| POST | `/api/calendar/events` | `category_ids` (or `category_id`) |
+| POST | `/api/calendar/categories/:id/share` | `{"user":"name","can_edit":false}` |
+| POST | `/api/calendar/categories/:id/unshare` | `{"user":"name"}` |
+
+The old single `category_id` column is moved into the link table once on
+start.
+
 ## Mail
 
 `GET /api/mail/messages` narrows with `unread`, `attachments` and `q`; the filter is SQL

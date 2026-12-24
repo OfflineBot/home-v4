@@ -54,6 +54,13 @@ function target(body: Record<string, unknown>) {
       return { path: `${base}/categories`, payload: body.category };
     case "delete-category":
       return { path: `${base}/categories/${id}/delete`, payload: {} };
+    case "share-category":
+      return {
+        path: `${base}/categories/${id}/share`,
+        payload: { user: body.user, can_edit: body.can_edit === true },
+      };
+    case "unshare-category":
+      return { path: `${base}/categories/${id}/unshare`, payload: { user: body.user } };
   }
 
   return null;

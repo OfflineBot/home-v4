@@ -15,6 +15,7 @@ import {
   useCalendarEvents,
   type CalendarCategory,
   type CalendarEvent,
+  eventColor,
 } from "../../lib/calendar-events";
 import { eventAccent } from "../../lib/nav";
 
@@ -127,7 +128,7 @@ function DayCell({ day, inMonth, today, events, categories }: DayCellProps) {
           <span
             key={event.id}
             style={eventAccent(
-              categories.get(event.categoryId)?.color ?? "overlay2",
+              eventColor(event, categories),
               event.online,
             )}
             className={`flex min-w-0 animate-fade-in items-center gap-1.5 rounded px-1 text-[11px] leading-5 motion-reduce:animate-none ${

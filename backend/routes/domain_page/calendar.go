@@ -21,7 +21,9 @@ func CalendarRouter(r fiber.Router) {
 		Get("/timetable/courses", calendarCourses).
 		Get("/categories", calendarCategories).
 		Post("/categories", calendarSaveCategory).
-		Post("/categories/:id/delete", calendarDeleteCategory)
+		Post("/categories/:id/delete", calendarDeleteCategory).
+		Post("/categories/:id/share", calendarShareCategory).
+		Post("/categories/:id/unshare", calendarUnshareCategory)
 }
 
 type markBody struct {
@@ -46,6 +48,10 @@ func calendarResult(c fiber.Ctx, err error) error {
 		return calendarError(c, fiber.StatusBadRequest, "invalid_mark")
 	case errors.Is(err, calendar.ErrProtected):
 		return calendarError(c, fiber.StatusConflict, "protected")
+	case errors.Is(err, calendar.ErrForbidden):
+		return calendarError(c, fiber.StatusForbidden, "forbidden")
+	case errors.Is(err, calendar.ErrUnknownUser):
+		return calendarError(c, fiber.StatusNotFound, "unknown_user")
 	default:
 		return calendarError(c, fiber.StatusInternalServerError, "internal")
 	}
@@ -154,6 +160,43 @@ func calendarDeleteCategory(c fiber.Ctx) error {
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+type shareBody struct {
+	User    string `json:"user"`
+	CanEdit bool   `json:"can_edit"`
+}
+
+func calendarShareCategory(c fiber.Ctx) error {
+	var body shareBody
+	if err := c.Bind().JSON(&body); err != nil || body.User == "" {
+		return calendarError(c, fiber.StatusBadRequest, "invalid_body")
+	}
+
+	user := fiber.Locals[*auth.User](c, auth.ContextKey)
+
+	category, err := calendar.ShareCategory(user.ID, c.Params("id"), body.User, body.CanEdit)
+	if err != nil {
+		return calendarResult(c, err)
+	}
+
+	return c.JSON(category)
+}
+
+func calendarUnshareCategory(c fiber.Ctx) error {
+	var body shareBody
+	if err := c.Bind().JSON(&body); err != nil || body.User == "" {
+		return calendarError(c, fiber.StatusBadRequest, "invalid_body")
+	}
+
+	user := fiber.Locals[*auth.User](c, auth.ContextKey)
+
+	category, err := calendar.UnshareCategory(user.ID, c.Params("id"), body.User)
+	if err != nil {
+		return calendarResult(c, err)
+	}
+
+	return c.JSON(category)
 }
 
 func calendarSites(c fiber.Ctx) error {

@@ -20,6 +20,7 @@ import {
   type CalendarCategory,
   type CalendarEvent,
   type PlacedEvent,
+  eventColor,
 } from "../../lib/calendar-events";
 import { eventAccent } from "../../lib/nav";
 import { useNow } from "../../lib/use-now";
@@ -201,7 +202,7 @@ function DayColumn({
         <EventBlock
           key={placed.event.id}
           {...placed}
-          color={categories.get(placed.event.categoryId)?.color ?? "overlay2"}
+          color={eventColor(placed.event, categories)}
           onEdit={onEdit}
         />
       ))}

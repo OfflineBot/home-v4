@@ -55,9 +55,11 @@ export function EventDialog({
   onMark,
 }: EventDialogProps) {
   const synced = draft?.source === "timetable" && draft.id !== undefined;
+  const readOnly =
+    synced || (draft?.id !== undefined && draft?.canEdit === false);
   const title = !draft
     ? ""
-    : synced
+    : readOnly
       ? draft.title
       : draft.id
         ? "Edit event"
@@ -66,11 +68,13 @@ export function EventDialog({
   return (
     <Dialog open={draft !== null} title={title} onClose={onClose}>
       {draft &&
-        (synced ? (
+        (readOnly ? (
           <TimetableDetails
             key={draft.id}
             event={draft as CalendarEvent}
-            category={categories.find((entry) => entry.id === draft.categoryId)}
+            categories={categories.filter((entry) =>
+              draft.categoryIds.includes(entry.id),
+            )}
             courses={courses}
             onMark={onMark}
           />
@@ -130,14 +134,14 @@ function MarkPicker({ value, onChange, disabled }: MarkPickerProps) {
 
 type TimetableDetailsProps = {
   event: CalendarEvent;
-  category?: CalendarCategory;
+  categories: CalendarCategory[];
   courses: CourseRef[];
   onMark: (event: CalendarEvent, mark: EventMark) => Promise<void>;
 };
 
 function TimetableDetails({
   event,
-  category,
+  categories,
   courses,
   onMark,
 }: TimetableDetailsProps) {
@@ -165,16 +169,23 @@ function TimetableDetails({
       `${day ? dayLong.format(day) : ""} · ${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`,
     ],
     ["Room", event.room || "/"],
-    ["Lecturer", event.teacher || "/"],
+    ...(event.source === "timetable"
+      ? [["Lecturer", event.teacher || "/"] as [string, string]]
+      : []),
+    ...(event.sharedBy ? [["From", event.sharedBy] as [string, string]] : []),
   ];
 
   return (
     <div
-      style={accentVars(category?.color ?? "blue")}
+      style={accentVars(categories[0]?.color ?? "blue")}
       className="flex flex-col gap-4"
     >
       <div className="flex flex-wrap gap-1.5">
-        {category && <Badge tone="accent">{category.name}</Badge>}
+        {categories.map((category) => (
+          <span key={category.id} style={accentVars(category.color)}>
+            <Badge tone="accent">{category.name}</Badge>
+          </span>
+        ))}
         {event.kind && <Badge>{event.kind}</Badge>}
         {event.online && <Badge>Online</Badge>}
         {event.cancelled && <Badge tone="bad">Cancelled</Badge>}
@@ -210,7 +221,9 @@ function TimetableDetails({
       <MarkPicker value={mark} onChange={change} disabled={busy} />
 
       <p className="text-xs text-ui-fg-muted">
-        Synced from the DHBW timetable. Only the mark can be changed here.
+        {event.source === "timetable"
+          ? "Synced from the DHBW timetable. Only the mark can be changed here."
+          : "Shared with you to view. Your mark is only yours."}
       </p>
     </div>
   );
@@ -231,13 +244,17 @@ function EventForm({
   onSave,
   onDelete,
 }: EventFormProps) {
-  const editable = categories;
-  const [title, setTitle] = useState(draft.title);
-  const [categoryId, setCategoryId] = useState(
-    editable.some((category) => category.id === draft.categoryId)
-      ? draft.categoryId
-      : (editable[0]?.id ?? ""),
+  const editable = categories.filter(
+    (category) => !category.source && category.can_edit !== false,
   );
+  const [title, setTitle] = useState(draft.title);
+  const [categoryIds, setCategoryIds] = useState(() => {
+    const kept = draft.categoryIds.filter((id) =>
+      editable.some((category) => category.id === id),
+    );
+    return kept.length > 0 || draft.id ? kept : editable.slice(0, 1).map((c) => c.id);
+  });
+  const categoryId = categoryIds[0] ?? "";
   const [day, setDay] = useState(draft.start.slice(0, 10));
   const [start, setStart] = useState(draft.start.slice(11, 16));
   const [end, setEnd] = useState(draft.end.slice(11, 16));
@@ -269,6 +286,7 @@ function EventForm({
         source: "custom",
         title: title.trim(),
         categoryId,
+        categoryIds,
         start: `${day}T${start}`,
         end: `${day}T${end}`,
         room: room.trim(),
@@ -309,10 +327,10 @@ function EventForm({
       </Field>
 
       <fieldset>
-        <legend className="mb-1 text-xs text-ui-fg-muted">Category</legend>
+        <legend className="mb-1 text-xs text-ui-fg-muted">Categories</legend>
         <div className="flex flex-wrap gap-1.5">
           {editable.map((category) => {
-            const active = category.id === categoryId;
+            const active = categoryIds.includes(category.id);
 
             return (
               <label
@@ -325,16 +343,24 @@ function EventForm({
                 }`}
               >
                 <input
-                  type="radio"
+                  type="checkbox"
                   name="category"
                   value={category.id}
                   checked={active}
-                  onChange={() => setCategoryId(category.id)}
-                  required
+                  onChange={() =>
+                    setCategoryIds((current) =>
+                      active
+                        ? current.filter((id) => id !== category.id)
+                        : [...current, category.id],
+                    )
+                  }
                   className="sr-only"
                 />
                 <span className="size-2 rounded-full bg-[var(--accent)]" />
                 {category.name}
+                {category.shared_by && (
+                  <span className="text-ui-fg-muted">· {category.shared_by}</span>
+                )}
               </label>
             );
           })}
@@ -457,6 +483,12 @@ function EventForm({
           </>
         )}
       </div>
+      {draft.sharedBy && (
+        <p className="text-xs text-ui-fg-muted">
+          Belongs to {draft.sharedBy}. Deleting only takes it out of the
+          categories you may edit.
+        </p>
+      )}
     </form>
   );
 }
