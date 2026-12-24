@@ -25,7 +25,9 @@ import {
 import { eventAccent } from "../../lib/nav";
 import { useNow } from "../../lib/use-now";
 
-const columns = "grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
+// a narrower hour column on a phone leaves the seven days more room
+const columns =
+  "grid-cols-[2.5rem_repeat(7,minmax(0,1fr))] md:grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
 const snapMinutes = 30;
 
 type WeekViewProps = {
@@ -91,16 +93,16 @@ export function WeekView({
 
 function DayHeader({ day, today }: { day: Date; today: boolean }) {
   return (
-    <div className="flex flex-col items-center gap-0.5 border-l border-ui-border-soft py-2">
+    <div className="flex flex-col items-center gap-0.5 border-l border-ui-border-soft py-1.5 md:py-2">
       <span
-        className={`text-[11px] font-medium tracking-wide uppercase ${
+        className={`text-[10px] font-medium tracking-wide uppercase md:text-[11px] ${
           today ? "text-[var(--accent-fg)]" : "text-ui-fg-muted"
         }`}
       >
         {weekdayShort.format(day)}
       </span>
       <span
-        className={`grid size-8 place-items-center rounded-full text-base font-semibold tabular-nums ${
+        className={`grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums md:size-8 md:text-base ${
           today ? "bg-[var(--accent)] text-ui-frame" : "text-ui-fg"
         }`}
       >
@@ -114,7 +116,7 @@ function HourGrid() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-y-0 right-0 left-14"
+      className="pointer-events-none absolute inset-y-0 right-0 left-10 md:left-14"
     >
       <div
         className="absolute inset-x-0 top-0 bg-ui-surface/60"
@@ -145,7 +147,7 @@ function TimeGutter({ now }: { now: number | null }) {
       {hourLabels.map((hour) => (
         <span
           key={hour}
-          className="absolute right-2 -translate-y-1/2 text-[11px] text-ui-fg-faint tabular-nums"
+          className="absolute right-1 -translate-y-1/2 text-[10px] text-ui-fg-faint tabular-nums md:right-2 md:text-[11px]"
           style={{ top: `${timeOffset(hour * 60)}%` }}
         >
           {formatTime(hour * 60)}
@@ -240,7 +242,7 @@ function EventBlock({ event, lane, lanes, color, onEdit }: EventBlockProps) {
       type="button"
       onClick={() => onEdit(event)}
       title={`${event.title} · ${meta}`}
-      className={`absolute flex min-h-5 animate-fade-in cursor-pointer flex-col overflow-hidden rounded-md border-l-2 px-1.5 py-0.5 text-left text-xs leading-tight outline-none transition-[background-color,opacity] focus-visible:ring-2 focus-visible:ring-ui-ring motion-reduce:animate-none motion-reduce:transition-none ${
+      className={`absolute flex min-h-5 animate-fade-in cursor-pointer flex-col overflow-hidden rounded-md border-l-2 px-1 py-0.5 text-left text-[11px] leading-tight md:px-1.5 md:text-xs outline-none transition-[background-color,opacity] focus-visible:ring-2 focus-visible:ring-ui-ring motion-reduce:animate-none motion-reduce:transition-none ${
         important
           ? "border-ui-frame/40 bg-[var(--accent)] text-ui-frame hover:opacity-90"
           : "border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_16%,var(--ui-raised))] text-ui-fg hover:bg-[color-mix(in_oklab,var(--accent)_26%,var(--ui-raised))]"

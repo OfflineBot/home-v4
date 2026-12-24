@@ -81,7 +81,7 @@ export function CategoryFilter({
           name="filter"
           className={`size-4 ${filtered ? "text-[var(--accent)]" : "text-ui-fg-muted"}`}
         />
-        Filter
+        <span className="max-md:hidden">Filter</span>
         {filtered && (
           <span className="rounded-full bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] px-1.5 text-xs leading-5 text-[var(--accent-fg)] tabular-nums">
             {shown.length}/{categories.length}

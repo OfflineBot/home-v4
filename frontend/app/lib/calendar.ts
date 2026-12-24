@@ -204,6 +204,20 @@ const dayMonthYear = formatter({
   year: "numeric",
 });
 
+const dayMonth = formatter({ day: "numeric", month: "short" });
+const monthShortYear = formatter({ month: "short", year: "numeric" });
+
+// The phone title: short enough to always fit next to the arrows, so the
+// toolbar keeps its shape whichever week or month is shown.
+export function shortPeriodTitle(view: CalendarView, date: Date) {
+  if (view === "year") return String(date.getUTCFullYear());
+  if (view === "month") return monthShortYear.format(date);
+
+  // built by hand: a range over new year would otherwise grow both years
+  const start = startOfWeek(date);
+  return `${dayMonth.format(start)} – ${dayMonth.format(addDays(start, 6))}`;
+}
+
 export function periodTitle(view: CalendarView, date: Date) {
   if (view === "year") return String(date.getUTCFullYear());
   if (view === "month") return monthYear.format(date);
