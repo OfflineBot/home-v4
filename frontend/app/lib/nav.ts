@@ -7,6 +7,7 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
+  { slug: "apps", label: "Apps", color: "sapphire" },
   { slug: "automation", label: "Automation", color: "mauve" },
   { slug: "calendar", label: "Calendar", color: "blue" },
   { slug: "grades", label: "Grades", color: "yellow" },
@@ -15,6 +16,36 @@ export const navItems: NavItem[] = [
   { slug: "mail", label: "Mail", color: "teal" },
   { slug: "moodle", label: "Moodle", color: "sky" },
 ];
+
+// What the account has set up, as /api/nav reports it. A page that depends on
+// a connection only shows in the sidebar once that connection exists; the
+// rest are always there.
+export type NavState = {
+  grades: boolean;
+  mail: boolean;
+  moodle: boolean;
+  machine: boolean;
+  apps: boolean;
+};
+
+const conditional: Partial<Record<string, keyof NavState>> = {
+  apps: "apps",
+  grades: "grades",
+  mail: "mail",
+  moodle: "moodle",
+  machine: "machine",
+};
+
+// Without an answer from the backend every page stays visible, so a slow or
+// failed request never hides something the user has.
+export function visibleNavItems(state: NavState | null) {
+  if (!state) return navItems;
+
+  return navItems.filter((item) => {
+    const flag = conditional[item.slug];
+    return flag === undefined || state[flag];
+  });
+}
 
 // Explore is the page for someone without an account: what the server shares
 // with everyone. A signed-in user owns those things anyway, so it stays out of

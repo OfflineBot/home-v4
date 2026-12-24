@@ -40,6 +40,8 @@ func CollectRoutes(r fiber.Router) {
 	domainpage.LightRouter(r.Group("/lights"))
 	domainpage.NotifyRouter(r.Group("/notifications"))
 	domainpage.ReleasesRouter(r.Group("/releases"))
+	domainpage.LinksRouter(r.Group("/links"))
+	domainpage.NavRouter(r.Group("/nav"))
 	domainpage.ExploreRouter(r.Group("/explore"))
 	domainpage.AppRouter(r.Group("/app"))
 	domainpage.SettingsRouter(r.Group("/settings"))

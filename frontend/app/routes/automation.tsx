@@ -102,7 +102,7 @@ export default function Automation({ loaderData }: Route.ComponentProps) {
         {message && <Notice tone="warn">{message}</Notice>}
         {loadFailed && <Notice tone="bad">The workflows could not be loaded from n8n.</Notice>}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           <Stat label="Workflows" value={String(workflows.length)} />
           <Stat label="Active" value={String(workflows.filter((workflow) => workflow.active).length)} />
           <Stat label="Connections" value={String(connections.length)} />

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/admin";
+import { Links } from "../components/admin/links";
 import { Releases, type ReleaseFile } from "../components/admin/releases";
 import { CreateUserForm, UserDetail } from "../components/admin/user-detail";
 import { Badge, Block, ExpandableBlock, Stack, Stat } from "../components/block";
@@ -25,6 +26,7 @@ import {
   type AdminUser,
 } from "../lib/admin";
 import { formatBytes } from "../lib/format";
+import type { AppLink } from "../lib/links";
 import { api, unreachableStatus } from "../lib/api";
 import { navColor } from "../lib/nav";
 import { requireToken } from "../lib/session";
@@ -37,7 +39,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const token = await requireToken(request);
   const headers = { Authorization: `Bearer ${token}` };
   const selected = new URL(request.url).searchParams.get("user");
-  const [me, list, overviewRes, detailRes, releasesRes, keyRes] = await Promise.all([
+  const [me, list, overviewRes, detailRes, releasesRes, keyRes, linksRes] = await Promise.all([
     api("/api/auth/me", { headers }),
     api("/api/admin/users", { headers }),
     api("/api/admin/", { headers }),
@@ -46,6 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       : null,
     api("/api/releases"),
     api("/api/admin/releases/key", { headers }),
+    api("/api/admin/links", { headers }),
   ]);
 
   const self = me.ok ? await me.json() : null;
@@ -63,6 +66,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     ? ((await releasesRes.json()).files ?? [])
     : [];
   const uploadKey: string = keyRes.ok ? ((await keyRes.json()).upload_key ?? "") : "";
+  const links: AppLink[] = linksRes.ok ? ((await linksRes.json()).links ?? []) : [];
 
   return {
     self: String(self.name),
@@ -72,6 +76,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     detail,
     releases,
     uploadKey,
+    links,
   };
 }
 
@@ -86,6 +91,9 @@ export async function action({
 
   if (intent === "release-delete" || intent === "release-key") {
     return releaseAction(token, intent, String(form.get("id") ?? ""));
+  }
+  if (intent === "link-create" || intent === "link-update" || intent === "link-delete") {
+    return linkAction(token, intent, form);
   }
 
   let path: string;
@@ -154,15 +162,60 @@ async function releaseAction(
   return { ok: false, message: res.status === 404 ? "Already gone." : "Failed." };
 }
 
+const linkErrors: Record<string, string> = {
+  invalid_link: "Needs a name and an http(s) address.",
+  too_many_links: "That is the most links there can be.",
+  not_found: "Already gone.",
+};
+
+async function linkAction(
+  token: string,
+  intent: "link-create" | "link-update" | "link-delete",
+  form: FormData,
+): Promise<ActionResult> {
+  const id = Number(form.get("id") ?? 0);
+  const path = { "link-create": "create", "link-update": "update", "link-delete": "delete" }[intent];
+  const body =
+    intent === "link-delete"
+      ? { id }
+      : {
+          id,
+          name: String(form.get("link_name") ?? ""),
+          url: String(form.get("url") ?? ""),
+          description: String(form.get("description") ?? ""),
+          color: String(form.get("color") ?? "blue"),
+          admin_only: form.get("admin_only") === "on",
+          position: Math.max(0, Math.trunc(Number(form.get("position") ?? 0)) || 0),
+        };
+
+  const res = await api(`/api/admin/links/${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (res.ok) {
+    return { ok: true, message: intent === "link-delete" ? "Deleted." : "Saved." };
+  }
+  if (res.status === unreachableStatus) {
+    return { ok: false, message: "Backend not reachable" };
+  }
+  const data = await res.json().catch(() => ({}));
+  return { ok: false, message: linkErrors[data.error] ?? "Failed." };
+}
+
 export default function Admin({ loaderData }: Route.ComponentProps) {
-  const { self, users, overview, selected, detail, releases, uploadKey } = loaderData;
+  const { self, users, overview, selected, detail, releases, uploadKey, links } = loaderData;
   const pending = users.filter((user) => !user.approved);
   const active = users.filter((user) => user.approved);
 
   return (
     <Page title="Admin" icon="security" color={navColor("admin")}>
       <Stack>
-        <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
           <Stat label="Users" value={String(overview?.users.total ?? users.length)} />
           <Stat label="Waiting" value={String(overview?.users.pending ?? pending.length)} />
           <Stat
@@ -182,6 +235,15 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
 
         <ExpandableBlock title="Add user" icon="user" color="green" summary={null}>
           <CreateUserForm />
+        </ExpandableBlock>
+
+        <ExpandableBlock
+          title="Apps and links"
+          icon="apps"
+          color="sapphire"
+          summary={<span className="text-xs text-ui-fg-muted tabular-nums">{links.length}</span>}
+        >
+          <Links links={links} />
         </ExpandableBlock>
 
         <ExpandableBlock

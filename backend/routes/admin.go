@@ -22,6 +22,7 @@ func adminRouter(r fiber.Router) {
 	r.Get("/", adminDashboard)
 
 	domainpage.ReleasesManageRouter(r.Group("/releases"))
+	domainpage.LinksManageRouter(r.Group("/links"))
 
 	r.Group("/users").
 		Get("/", adminUserList).

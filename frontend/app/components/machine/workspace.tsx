@@ -433,7 +433,7 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
           {menu && (
             <div
               role="menu"
-              className="absolute top-full left-1 z-40 mt-1 w-72 rounded-lg border border-ui-border bg-ui-raised p-1 shadow-lg shadow-black/20 animate-fade-in motion-reduce:animate-none"
+              className="absolute top-full left-1 z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-ui-border bg-ui-raised p-1 shadow-lg shadow-black/20 animate-fade-in motion-reduce:animate-none"
             >
               <SessionList
                 recent={recent}
@@ -497,7 +497,7 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
 
         {ready && tabs.length === 0 && (
           <div className="grid h-full place-items-center p-4">
-            <div className="w-80 rounded-lg border border-ui-border bg-ui-raised p-1">
+            <div className="w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-ui-border bg-ui-raised p-1">
               <SessionList
                 recent={recent}
                 live={live}

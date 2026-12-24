@@ -9,6 +9,7 @@ import (
 	"home-v4/backend/services/domain_page/calendar"
 	"home-v4/backend/services/domain_page/grades"
 	"home-v4/backend/services/domain_page/lights"
+	"home-v4/backend/services/domain_page/links"
 	"home-v4/backend/services/domain_page/machine"
 	"home-v4/backend/services/domain_page/mail"
 	"home-v4/backend/services/domain_page/moodle"
@@ -31,6 +32,7 @@ func Setup() error {
 	db.AddSchema("lights/schema.sql", lights.Schema)
 	db.AddSchema("notify/schema.sql", notify.Schema)
 	db.AddSchema("releases/schema.sql", releases.Schema)
+	db.AddSchema("links/schema.sql", links.Schema)
 
 	if err := db.Setup(); err != nil {
 		return fmt.Errorf("Database setup failed with error: %w", err)

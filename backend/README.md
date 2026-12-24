@@ -214,6 +214,28 @@ streamed, which is why `/api/releases/upload` is exempt from `bufferBody`.
 A `+` in the query is read as a space, so the build number goes in as `%2B`, or the name
 in the `X-File-Name` header instead.
 
+## Apps and navigation
+
+`app_links` holds the other services of the server that the apps page points to, such as
+OpenCloud or Forgejo. An admin keeps the list under `/api/admin/links`; every user reads
+it from `GET /api/links`, without the entries marked `admin_only` unless they are an
+admin. Only `http` and `https` addresses are taken, so a link never runs script in the
+page that shows it.
+
+`GET /api/nav` tells the sidebar what the account has set up, so it only offers pages
+that can show something: `grades`, `mail` and `moodle` follow the DHBW passwords that are
+stored, `machine` is true once there is a machine and `apps` once there is a link the user
+may see. Calendar, automation and lights are always there.
+
+| Method and path | Needs | Body | Answers |
+| --- | --- | --- | --- |
+| `GET /api/nav` | session | - | `200` `{grades, mail, moodle, machine, apps}` |
+| `GET /api/links` | session | - | `200` `{links}` |
+| `GET /api/admin/links` | admin | - | `200` `{links, colors}` |
+| `POST /api/admin/links/create` | admin | `name`, `url`, `description`, `color`, `admin_only`, `position` | `201` the link, `400`, `409` |
+| `POST /api/admin/links/update` | admin | the same and `id` | `200` the link, `400`, `404` |
+| `POST /api/admin/links/delete` | admin | `id` | `204`, `404` |
+
 ## Mail
 
 `GET /api/mail/messages` narrows with `unread`, `attachments` and `q`; the filter is SQL

@@ -2,6 +2,15 @@ import type { ReactNode } from "react";
 
 const paths: Record<string, ReactNode> = {
   automation: <path d="M14 2 5 14h6l-1 8 9-12h-6l1-8Z" />,
+  apps: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />,
   calendar: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />

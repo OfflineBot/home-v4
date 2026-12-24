@@ -24,7 +24,7 @@ export function Toast({ message }: ToastProps) {
       role="alert"
       aria-live="assertive"
       onClick={() => setVisible(false)}
-      className={`fixed top-3 right-3 z-50 flex w-72 cursor-pointer items-start gap-3 rounded-lg border border-ui-border bg-ui-raised p-3 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none ${
+      className={`fixed top-3 right-3 z-50 flex w-72 max-w-[calc(100vw-1.5rem)] cursor-pointer items-start gap-3 rounded-lg border border-ui-border bg-ui-raised p-3 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none ${
         visible
           ? "visible translate-y-0 opacity-100"
           : "pointer-events-none invisible -translate-y-2 opacity-0"

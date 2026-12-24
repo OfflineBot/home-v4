@@ -25,7 +25,7 @@ export function Page({
   return (
     <div className="flex min-h-0 flex-1 flex-col" style={accentVars(color)}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-ui-border bg-ui-surface">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-ui-border px-4">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-ui-border px-3 sm:px-4">
           {back && (
             <Link
               to={back.to}
@@ -47,12 +47,12 @@ export function Page({
             <span className="truncate">{title}</span>
           </h1>
           {actions && (
-            <div className="ml-auto flex items-center gap-2">{actions}</div>
+            <div className="ml-auto flex min-w-0 items-center gap-2 overflow-x-auto">{actions}</div>
           )}
         </header>
 
         <div
-          className={`min-h-0 flex-1 ${flush ? "overflow-hidden" : "overflow-auto p-4"}`}
+          className={`min-h-0 flex-1 ${flush ? "overflow-hidden" : "overflow-auto p-3 sm:p-4"}`}
         >
           {children}
         </div>

@@ -42,6 +42,7 @@ export default [
     ]),
 
     route("admin", "routes/admin.tsx"),
+    route("apps", "routes/apps.tsx"),
     route("calendar", "routes/calendar.tsx"),
     route("grades", "routes/grades.tsx"),
     route("mail", "routes/mail.tsx"),
