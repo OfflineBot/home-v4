@@ -23,15 +23,15 @@ const row =
   "flex h-9 items-center gap-2.5 rounded-md px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ui-ring";
 
 const chip =
-  "flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ui-ring";
+  "flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ui-ring";
 
 // Below md the side menu would squeeze the page into a strip, so it turns
-// into one row of chips above it that scrolls sideways.
+// into chips above it that wrap onto more rows instead of scrolling.
 function MobileSettingsNav() {
   const items = [...settingsGroups.flatMap((group) => group.items), dangerItem];
 
   return (
-    <nav className="-mx-3 flex shrink-0 gap-2 overflow-x-auto px-3 [scrollbar-width:none] md:hidden">
+    <nav className="flex shrink-0 flex-wrap gap-1.5 md:hidden">
       {items.map((item) => (
         <NavLink
           key={item.slug}
@@ -46,7 +46,7 @@ function MobileSettingsNav() {
             }`
           }
         >
-          <Icon name={item === dangerItem ? "trash" : item.slug} className="size-4" />
+          <Icon name={item === dangerItem ? "trash" : item.slug} className="size-3.5" />
           {item.label}
         </NavLink>
       ))}
