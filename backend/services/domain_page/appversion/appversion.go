@@ -1,5 +1,5 @@
 // Package appversion answers "is the installed app the current one" by
-// looking at what was published: the newest apk in the public store is the
+// looking at what was published: the newest apk in the release store is the
 // release, so uploading one is all it takes to publish it.
 package appversion
 
@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"strings"
 
-	"home-v4/backend/services/domain_page/publicstore"
+	"home-v4/backend/services/domain_page/releases"
 )
 
 const (
 	apkSuffix  = ".apk"
-	pathPrefix = "/api/public/files/"
+	pathPrefix = "/api/releases/files/"
 )
 
 // home-v4-1.4.0.apk or home-v4-1.4.0+7.apk; the build after the plus is the
@@ -32,7 +32,7 @@ type Release struct {
 // Latest is the highest version on offer, not the most recent upload: a
 // re-uploaded old build must not look like an update.
 func Latest() (*Release, error) {
-	files, err := publicstore.List()
+	files, err := releases.List()
 	if err != nil {
 		return nil, err
 	}

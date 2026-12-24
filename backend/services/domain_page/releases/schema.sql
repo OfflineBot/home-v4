@@ -1,3 +1,5 @@
+-- The tables keep the names of the public store they grew out of, so the
+-- builds uploaded there before stay where they are.
 CREATE TABLE IF NOT EXISTS public_files (
 	id           TEXT PRIMARY KEY,
 	name         TEXT NOT NULL,

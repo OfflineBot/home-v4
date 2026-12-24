@@ -3,6 +3,7 @@ package routes
 import (
 	"errors"
 
+	domainpage "home-v4/backend/routes/domain_page"
 	"home-v4/backend/services/admin"
 	"home-v4/backend/services/auth"
 
@@ -19,6 +20,8 @@ func adminMiddleware(c fiber.Ctx) error {
 
 func adminRouter(r fiber.Router) {
 	r.Get("/", adminDashboard)
+
+	domainpage.ReleasesManageRouter(r.Group("/releases"))
 
 	r.Group("/users").
 		Get("/", adminUserList).

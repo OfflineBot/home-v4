@@ -183,32 +183,36 @@ state of what they have already seen themselves, so these stay plain reads. A ma
 that is not connected yet answers an empty list instead of an error, because a trigger
 starts polling long before that.
 
-## Public store
+## Releases
 
-One bucket for everyone, not a folder per user: `public_files` is a flat table and the
-bytes live under `files/public/<id>`. Reading needs nothing at all - no session, no key -
-because the point is a link that works in a browser, in a script and in whatever an
-agent is running. `isPublicPath` lets every `/api/public/*` route through except
-`/api/public/manage/*`, which is where the account-only parts sit.
+A small store for what is handed out, above all the builds of the phone app.
+`GET /api/app/version` reads the newest `*.apk` here, by version number and not by
+upload time, so publishing a build is uploading it. The tables keep the names of the
+public store they grew out of (`public_files`, `public_store`) and the bytes still live
+under `files/public/<id>`, so files uploaded before are still there.
 
-Writing needs the key in `public_store.upload_key` unless `uploads_open` is on, which is
-the switch for the days where it should take anything at all. A file is capped at 512 MB,
-the bucket at 8 GB and 500 files; the upload is streamed, so neither the backend nor the
-proxy ever holds it in memory, which is why `/api/public/upload` is exempt from
-`bufferBody` the way the private upload is.
+Reading needs nothing at all - no session, no key - so the app can fetch an update
+before anyone is logged in; `isPublicPath` lets every `/api/releases/*` route through.
+Writing always needs the key in `public_store.upload_key`, so a build script can publish
+without a session; the key itself and deleting sit under `/api/admin/releases`, behind
+the admin check. A file of a name that is already there replaces it once the new one is
+stored. A file is capped at 512 MB, the store at 4 GB and 200 files; the upload is
+streamed, which is why `/api/releases/upload` is exempt from `bufferBody`.
 
 | Method and path | Needs | Body or query | Answers |
 | --- | --- | --- | --- |
-| `GET /api/public/files` | - | - | `200` `{files, usage}` |
-| `GET /api/public/files/:id` | - | - | the file, with ranges and an ETag |
-| `GET /api/public/files/:id/:name` | - | - | the same, with a readable URL |
-| `PUT|POST /api/public/upload` | key | `key`, `name`, `from`, body or `file` part | `201` the file, `401`, `413`, `507` |
-| `GET /api/public/manage/settings` | session | - | `200` `{uploads_open, upload_key}` |
-| `POST /api/public/manage/settings` | session | `uploads_open` | `200` settings |
-| `POST /api/public/manage/settings/key` | session | - | `200` settings, old lines dead |
-| `POST /api/public/manage/delete` | session | `id` | `204`, `404` |
+| `GET /api/releases` | - | - | `200` `{files}` |
+| `GET /api/releases/files/:id` | - | - | the file, with ranges and an ETag |
+| `GET /api/releases/files/:id/:name` | - | - | the same, with a readable URL |
+| `PUT\|POST /api/releases/upload` | key | `key`, `name`, body or `file` part | `201` the file, `401`, `413`, `507` |
+| `GET /api/admin/releases/key` | admin | - | `200` `{upload_key}` |
+| `POST /api/admin/releases/key` | admin | - | `200` `{upload_key}`, the old key is dead |
+| `POST /api/admin/releases/delete` | admin | `id` | `204`, `404` |
 
-	curl -T report.pdf "https://home.example/api/public/upload?key=KEY&name=report.pdf"
+	curl -T home-v4-1.4.0+7.apk "https://home.example/api/releases/upload?key=KEY&name=home-v4-1.4.0%2B7.apk"
+
+A `+` in the query is read as a space, so the build number goes in as `%2B`, or the name
+in the `X-File-Name` header instead.
 
 ## Mail
 

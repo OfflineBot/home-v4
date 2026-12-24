@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/admin";
+import { Releases, type ReleaseFile } from "../components/admin/releases";
 import { CreateUserForm, UserDetail } from "../components/admin/user-detail";
 import { Badge, Block, ExpandableBlock, Stack, Stat } from "../components/block";
 import { Page } from "../components/page";
@@ -36,13 +37,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   const token = await requireToken(request);
   const headers = { Authorization: `Bearer ${token}` };
   const selected = new URL(request.url).searchParams.get("user");
-  const [me, list, overviewRes, detailRes] = await Promise.all([
+  const [me, list, overviewRes, detailRes, releasesRes, keyRes] = await Promise.all([
     api("/api/auth/me", { headers }),
     api("/api/admin/users", { headers }),
     api("/api/admin/", { headers }),
     selected
       ? api(`/api/admin/users/detail?${new URLSearchParams({ name: selected })}`, { headers })
       : null,
+    api("/api/releases"),
+    api("/api/admin/releases/key", { headers }),
   ]);
 
   const self = me.ok ? await me.json() : null;
@@ -56,6 +59,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const overview = overviewRes.ok ? ((await overviewRes.json()) as AdminOverview) : null;
   const detail = detailRes?.ok ? ((await detailRes.json()) as AdminDetail) : null;
+  const releases: ReleaseFile[] = releasesRes.ok
+    ? ((await releasesRes.json()).files ?? [])
+    : [];
+  const uploadKey: string = keyRes.ok ? ((await keyRes.json()).upload_key ?? "") : "";
 
   return {
     self: String(self.name),
@@ -63,6 +70,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     overview,
     selected: detail ? selected : null,
     detail,
+    releases,
+    uploadKey,
   };
 }
 
@@ -74,6 +83,10 @@ export async function action({
   const intent = String(form.get("intent") ?? "");
   const name = String(form.get("name") ?? "").trim();
   const passwordHash = String(form.get("passwordHash") ?? "");
+
+  if (intent === "release-delete" || intent === "release-key") {
+    return releaseAction(token, intent, String(form.get("id") ?? ""));
+  }
 
   let path: string;
   let body: Record<string, unknown>;
@@ -108,8 +121,41 @@ export async function action({
   return { ok: false, message: adminError(res.status, data.error) };
 }
 
+async function releaseAction(
+  token: string,
+  intent: "release-delete" | "release-key",
+  id: string,
+): Promise<ActionResult> {
+  if (intent === "release-delete" && !id) {
+    return { ok: false, message: "Unknown action" };
+  }
+
+  const res = await api(
+    intent === "release-delete" ? "/api/admin/releases/delete" : "/api/admin/releases/key",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: intent === "release-delete" ? JSON.stringify({ id }) : undefined,
+    },
+  );
+
+  if (res.ok) {
+    return {
+      ok: true,
+      message: intent === "release-key" ? "New key. The old one no longer works." : "Deleted.",
+    };
+  }
+  if (res.status === unreachableStatus) {
+    return { ok: false, message: "Backend not reachable" };
+  }
+  return { ok: false, message: res.status === 404 ? "Already gone." : "Failed." };
+}
+
 export default function Admin({ loaderData }: Route.ComponentProps) {
-  const { self, users, overview, selected, detail } = loaderData;
+  const { self, users, overview, selected, detail, releases, uploadKey } = loaderData;
   const pending = users.filter((user) => !user.approved);
   const active = users.filter((user) => user.approved);
 
@@ -136,6 +182,15 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
 
         <ExpandableBlock title="Add user" icon="user" color="green" summary={null}>
           <CreateUserForm />
+        </ExpandableBlock>
+
+        <ExpandableBlock
+          title="App releases"
+          icon="download"
+          color="flamingo"
+          summary={<span className="text-xs text-ui-fg-muted tabular-nums">{releases.length}</span>}
+        >
+          <Releases files={releases} uploadKey={uploadKey} />
         </ExpandableBlock>
 
         {pending.length > 0 && (

@@ -6,34 +6,8 @@ import { Icon } from "../components/icons";
 import { primaryButtonClass } from "../components/setting-row";
 import { api } from "../lib/api";
 import { formatSize } from "../lib/moodle";
+import { releaseLink, type ReleaseFile } from "../components/admin/releases";
 import { accentVars } from "../lib/nav";
-
-type Repo = {
-  project: string;
-  name: string;
-  owner: string;
-  description: string;
-  clone_path: string;
-  created_at: string;
-};
-
-type SitePage = {
-  slug: string;
-  name: string;
-  owner: string;
-  path: string;
-  url?: string;
-  updated_at: string;
-};
-
-type PublicFile = {
-  id: string;
-  name: string;
-  size: number;
-  uploader: string;
-  created_at: string;
-  downloads: number;
-};
 
 type Release = {
   version: string;
@@ -44,13 +18,11 @@ type Release = {
 };
 
 type Listing = {
-  repos: Repo[];
-  pages: SitePage[];
-  files: PublicFile[];
+  files: ReleaseFile[];
   app: Release | null;
 };
 
-const empty: Listing = { repos: [], pages: [], files: [], app: null };
+const empty: Listing = { files: [], app: null };
 
 export function meta() {
   return [{ title: "Explore" }];
@@ -61,8 +33,6 @@ export async function loader() {
   const listing = res.ok ? ((await res.json()) as Listing) : empty;
 
   return {
-    repos: listing.repos ?? [],
-    pages: listing.pages ?? [],
     files: listing.files ?? [],
     app: listing.app ?? null,
   };
@@ -108,7 +78,7 @@ function Nothing({ message }: { message: string }) {
 }
 
 export default function Explore({ loaderData }: Route.ComponentProps) {
-  const { repos, pages, files, app } = loaderData;
+  const { files, app } = loaderData;
 
   return (
     <Frame>
@@ -135,83 +105,9 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
           </Block>
         )}
 
-        <Block title="Repositories" status={<Count value={repos.length} />}>
-          {repos.length === 0 ? (
-            <Nothing message="No public repository yet." />
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {repos.map((repo) => (
-                <li
-                  key={repo.clone_path}
-                  style={accentVars("peach")}
-                  className="flex items-start gap-3"
-                >
-                  <Icon
-                    name="git"
-                    className="mt-0.5 size-4 shrink-0 text-[var(--accent-fg)]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-ui-fg">
-                      {repo.project}/{repo.name}
-                      <span className="ml-2 text-xs text-ui-fg-faint">
-                        {repo.owner}
-                      </span>
-                    </p>
-                    {repo.description && (
-                      <p className="truncate text-xs text-ui-fg-muted">
-                        {repo.description}
-                      </p>
-                    )}
-                    <code className="mt-1 block truncate text-xs text-ui-fg-faint">
-                      git clone {repo.clone_path}
-                    </code>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Block>
-
-        <Block title="Pages" status={<Count value={pages.length} />}>
-          {pages.length === 0 ? (
-            <Nothing message="No published page yet." />
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {pages.map((page) => (
-                <li
-                  key={page.slug}
-                  style={accentVars("lavender")}
-                  className="flex items-start gap-3"
-                >
-                  <Icon
-                    name="pages"
-                    className="mt-0.5 size-4 shrink-0 text-[var(--accent-fg)]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <a
-                      href={page.url || page.path}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block truncate text-sm text-ui-fg hover:underline"
-                    >
-                      {page.name || page.slug}
-                    </a>
-                    <p className="truncate text-xs text-ui-fg-muted">
-                      {page.url || page.path}
-                      <span className="ml-2 text-ui-fg-faint">
-                        {page.owner}
-                      </span>
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Block>
-
-        <Block title="Files" status={<Count value={files.length} />}>
+        <Block title="Downloads" status={<Count value={files.length} />}>
           {files.length === 0 ? (
-            <Nothing message="No shared file yet." />
+            <Nothing message="Nothing to download yet." />
           ) : (
             <ul className="flex flex-col gap-3">
               {files.map((file) => (
@@ -226,14 +122,13 @@ export default function Explore({ loaderData }: Route.ComponentProps) {
                   />
                   <div className="min-w-0 flex-1">
                     <a
-                      href={`/f/${file.id}/${encodeURIComponent(file.name)}`}
+                      href={releaseLink(file)}
                       className="block truncate text-sm text-ui-fg hover:underline"
                     >
                       {file.name}
                     </a>
                     <p className="truncate text-xs text-ui-fg-muted tabular-nums">
                       {formatSize(file.size)} · {file.downloads} downloads
-                      {file.uploader && ` · ${file.uploader}`}
                     </p>
                   </div>
                 </li>

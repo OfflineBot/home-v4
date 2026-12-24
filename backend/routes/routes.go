@@ -38,11 +38,8 @@ func CollectRoutes(r fiber.Router) {
 	domainpage.CalendarRouter(r.Group("/calendar"))
 	domainpage.AutomationRouter(r.Group("/automation"))
 	domainpage.LightRouter(r.Group("/lights"))
-	domainpage.FilesRouter(r.Group("/files"))
-	domainpage.GitRouter(r.Group("/git"))
-	domainpage.PagesRouter(r.Group("/pages"))
 	domainpage.NotifyRouter(r.Group("/notifications"))
-	domainpage.PublicStoreRouter(r.Group("/public"))
+	domainpage.ReleasesRouter(r.Group("/releases"))
 	domainpage.ExploreRouter(r.Group("/explore"))
 	domainpage.AppRouter(r.Group("/app"))
 	domainpage.SettingsRouter(r.Group("/settings"))
@@ -65,8 +62,7 @@ const hookRateMax = 60
 
 func bufferBody(c fiber.Ctx) error {
 	req := c.Request()
-	if !req.IsBodyStream() || c.Path() == domainpage.FilesUploadPath ||
-		c.Path() == domainpage.PublicUploadPath {
+	if !req.IsBodyStream() || c.Path() == domainpage.ReleasesUploadPath {
 		return c.Next()
 	}
 
@@ -84,5 +80,5 @@ func bufferBody(c fiber.Ctx) error {
 
 func isPublicPath(c fiber.Ctx) bool {
 	return slices.Contains(publicPaths, strings.TrimSuffix(c.Path(), "/")) ||
-		isIntegrationPath(c) || domainpage.IsPublicStorePath(c)
+		isIntegrationPath(c) || domainpage.IsReleasesPath(c)
 }

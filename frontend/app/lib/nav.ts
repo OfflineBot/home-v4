@@ -9,15 +9,11 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { slug: "automation", label: "Automation", color: "mauve" },
   { slug: "calendar", label: "Calendar", color: "blue" },
-  { slug: "files", label: "Files", color: "sapphire" },
-  { slug: "git", label: "Git", color: "peach" },
   { slug: "grades", label: "Grades", color: "yellow" },
   { slug: "lights", label: "Lights", color: "pink" },
   { slug: "machine", label: "Machine", color: "red" },
   { slug: "mail", label: "Mail", color: "teal" },
   { slug: "moodle", label: "Moodle", color: "sky" },
-  { slug: "pages", label: "Pages", color: "lavender" },
-  { slug: "public", label: "Public", color: "flamingo" },
 ];
 
 // Explore is the page for someone without an account: what the server shares

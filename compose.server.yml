@@ -7,13 +7,10 @@
 #   /run/secrets/home-v4-env   ADMIN_USER, ADMIN_PASSWORD (8+ characters),
 #                              TOTP_SECRET_KEY (base64 of 32 bytes:
 #                              head -c 32 /dev/urandom | base64),
-#                              SESSION_TTL_MINUTES (required, e.g. 10080),
-#                              optional PAGES_BASE_URL
-#   /var/lib/home-v4/storage   uploaded files
-#   /var/lib/home-v4/git       git repositories
+#                              SESSION_TTL_MINUTES (required, e.g. 10080)
 #
 # The source is read from the nix store, so nothing in this file writes to
-# the project directory: data lives in /var/lib/home-v4 and named volumes.
+# the project directory: all data lives in named volumes.
 
 services:
   backend:
@@ -27,13 +24,8 @@ services:
       WOL_SOCKET: /run/wol/wol.sock
       N8N_URL: http://n8n:5678
       AUTOMATION_BACKEND_URL: http://backend:8080
-      STORAGE_DIR: /storage
-      GIT_REPOS_DIR: /repos
-      GIT_SSH_ADDR: ":2222"
     volumes:
       - backend-data:/data
-      - /var/lib/home-v4/storage:/storage
-      - /var/lib/home-v4/git:/repos
       - wol-socket:/run/wol
     expose:
       - "8080"
@@ -108,9 +100,8 @@ services:
       context: ./proxy
     environment:
       # the Caddyfile needs a site address; the host reaches the plain
-      # http://:8080 block, so these names only have to be set
+      # http://:8080 block, so the name only has to be set
       SITE_ADDRESS: home.localhost
-      PAGES_ADDRESS: pages.localhost
     volumes:
       - caddy-data:/data
       - caddy-config:/config
