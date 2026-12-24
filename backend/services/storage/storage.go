@@ -21,7 +21,7 @@ var root *os.Root
 func Setup() error {
 	dbPath := os.Getenv("DB_PATH")
 	if dbPath == "" {
-		return errors.New("No DB_PATH set!")
+		return errors.New("DB_PATH is not set")
 	}
 
 	dir := filepath.Join(filepath.Dir(dbPath), "files")

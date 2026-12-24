@@ -1,3 +1,5 @@
+import { AppLinkCard } from "../app-link-card";
+import type { AppLink } from "../../lib/links";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { DayTimeline } from "./day-timeline";
@@ -32,6 +34,7 @@ type ClockCardProps = {
   mail: MailSummary;
   notices: NoticeSummary;
   lights: Light[];
+  apps: AppLink[];
 };
 
 type Period = { name: string; colors: [string, string, string] };
@@ -59,7 +62,7 @@ const focusListMax = 3;
 const pressable =
   "rounded-xl outline-none transition-colors hover:bg-ui-hover focus-visible:ring-2 focus-visible:ring-ui-ring motion-reduce:transition-none";
 
-export function ClockCard({ now, plan, calendarFailed, mail, notices, lights }: ClockCardProps) {
+export function ClockCard({ now, plan, calendarFailed, mail, notices, lights, apps }: ClockCardProps) {
   const period = periodAt(now);
   useSeenBaseline(notices);
   const focus = calendarFailed ? null : plan.focus;
@@ -95,6 +98,19 @@ export function ClockCard({ now, plan, calendarFailed, mail, notices, lights }: 
         <NoticesTile notices={notices} />
         <LightsTile lights={lights} />
       </div>
+
+      {apps.length > 0 && (
+        <nav aria-label="Apps" className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-ui-fg-muted">Apps</h2>
+          <ul className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
+            {apps.map((link) => (
+              <li key={link.id}>
+                <AppLinkCard link={link} compact />
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </div>
   );
 }

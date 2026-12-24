@@ -3,6 +3,7 @@ package automation
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -79,12 +80,27 @@ var onErrorModes = map[string]bool{
 
 var saveModes = map[string]bool{"": true, "all": true, "none": true}
 
-func nodeAllowed(nodeType string, admin bool) bool {
+// homeNodeFeatures are the home-v4 nodes that reach a part of home-v4 a user
+// needs to be granted; without it the node is not offered.
+var homeNodeFeatures = map[string]string{
+	homeNodePrefix + "Machine":      "machine",
+	homeNodePrefix + "Lights":       "lights",
+	homeNodePrefix + "GradeTrigger": "grades",
+	homeNodePrefix + "MailTrigger":  "mail",
+}
+
+func nodeAllowed(nodeType string, actor Actor) bool {
 	if blockedNodes[nodeType] {
 		return false
 	}
+	if actor.Admin {
+		return true
+	}
+	if feature, ok := homeNodeFeatures[nodeType]; ok && !slices.Contains(actor.Features, feature) {
+		return false
+	}
 
-	return admin || !adminNodes[nodeType]
+	return !adminNodes[nodeType]
 }
 
 func invalid(field string) error {
@@ -170,7 +186,7 @@ func prepareNode(actor Actor, cat *catalog, owned map[string]store.AutomationCre
 	if !known {
 		return node, &ValidationError{Code: "unknown_node", Field: "nodes.type", Node: name}
 	}
-	if !nodeAllowed(node.Type, actor.Admin) {
+	if !nodeAllowed(node.Type, actor) {
 		return node, &ValidationError{Code: "blocked_node", Field: "nodes.type", Node: name}
 	}
 
@@ -319,7 +335,7 @@ func checkPolicy(actor Actor, wf *n8n.Workflow) error {
 	}
 
 	for _, node := range wf.Nodes {
-		if !nodeAllowed(node.Type, actor.Admin) {
+		if !nodeAllowed(node.Type, actor) {
 			return &ValidationError{Code: "blocked_node", Field: "nodes.type", Node: node.Name}
 		}
 		for credType, ref := range node.Credentials {

@@ -89,7 +89,7 @@ func Nodes(actor Actor) ([]NodeSummary, error) {
 	for _, name := range cat.nodeOrder {
 		entries := cat.nodes[name]
 		latest := latestEntry(entries)
-		if latest.Hidden || !nodeAllowed(name, actor.Admin) {
+		if latest.Hidden || !nodeAllowed(name, actor) {
 			continue
 		}
 		nodes = append(nodes, summarize(name, entries, latest))
@@ -105,7 +105,7 @@ func NodeDetail(actor Actor, nodeType string, version *float64) (json.RawMessage
 	}
 
 	entries, ok := cat.nodes[nodeType]
-	if !ok || !nodeAllowed(nodeType, actor.Admin) {
+	if !ok || !nodeAllowed(nodeType, actor) {
 		return nil, ErrNotFound
 	}
 
@@ -130,7 +130,7 @@ func CredentialTypes(actor Actor) ([]CredentialTypeSummary, error) {
 	types := []CredentialTypeSummary{}
 	for _, name := range cat.credOrder {
 		t := cat.creds[name]
-		if !credentialTypeAllowed(t, actor.Admin) {
+		if !credentialTypeAllowed(t, actor) {
 			continue
 		}
 		types = append(types, summarizeCredentialType(cat, t))
@@ -146,7 +146,7 @@ func CredentialType(actor Actor, name string) (*CredentialTypeDetail, error) {
 	}
 
 	t, ok := cat.creds[name]
-	if !ok || !credentialTypeAllowed(t, actor.Admin) {
+	if !ok || !credentialTypeAllowed(t, actor) {
 		return nil, ErrNotFound
 	}
 
@@ -420,7 +420,7 @@ func isOAuth(cat *catalog, t n8n.CredentialType, depth int) bool {
 	return false
 }
 
-func credentialTypeAllowed(t n8n.CredentialType, admin bool) bool {
+func credentialTypeAllowed(t n8n.CredentialType, actor Actor) bool {
 	if t.Name == HomeCredentialType {
 		return false
 	}
@@ -429,7 +429,7 @@ func credentialTypeAllowed(t n8n.CredentialType, admin bool) bool {
 	}
 
 	for _, node := range t.SupportedNodes {
-		if nodeAllowed(node, admin) {
+		if nodeAllowed(node, actor) {
 			return true
 		}
 	}

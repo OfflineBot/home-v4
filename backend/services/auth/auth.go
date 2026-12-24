@@ -109,13 +109,20 @@ func Login(name, password, code string) (string, time.Time, error) {
 		return "", time.Time{}, err
 	}
 
+	return startSession(user.ID)
+}
+
+// startSession is where every way of signing in ends: the password login
+// today, a single sign-on callback later. It hands out the bearer token the
+// frontend keeps in its session cookie.
+func startSession(userID int64) (string, time.Time, error) {
 	token, hash, err := newToken()
 	if err != nil {
 		return "", time.Time{}, err
 	}
 
 	expiresAt := time.Now().Add(sessionTTL)
-	if err := store.CreateSession(db.DB, hash, user.ID, expiresAt); err != nil {
+	if err := store.CreateSession(db.DB, hash, userID, expiresAt); err != nil {
 		return "", time.Time{}, err
 	}
 

@@ -279,12 +279,6 @@ export function credentialIconInfo(type: CredentialTypeSummary): IconInfo {
   };
 }
 
-export function versionsOf(description: NodeDescription) {
-  return Array.isArray(description.version)
-    ? description.version
-    : [description.version];
-}
-
 export function descriptionKey(type: string, version: number) {
   return `${type}@${version}`;
 }

@@ -22,9 +22,13 @@ const labelClass = "text-sm font-medium text-ui-fg";
 type DHBWConnectionProps = {
   account: DHBWAccount | null;
   timetable: string | null;
+  // the modules this account may connect, by their feature
+  allowed: (feature: string) => boolean;
 };
 
-export function DHBWConnection({ account, timetable }: DHBWConnectionProps) {
+export function DHBWConnection({ account, timetable, allowed }: DHBWConnectionProps) {
+  const modules = dhbwModules.filter((module) => allowed(module.feature));
+
   return (
     <ExpandableBlock
       title="DHBW"
@@ -37,7 +41,7 @@ export function DHBWConnection({ account, timetable }: DHBWConnectionProps) {
           <NameRow name={account?.name ?? null} />
 
           <div className="ml-1 flex flex-col divide-y divide-ui-border-soft border-l-2 border-ui-border-soft pl-4">
-            {dhbwModules.map((module) => (
+            {modules.map((module) => (
               <ModuleRow
                 key={module.name}
                 name={module.name}
@@ -48,8 +52,8 @@ export function DHBWConnection({ account, timetable }: DHBWConnectionProps) {
             ))}
           </div>
 
-          {account?.dualis_guard && <GuardRow guard={account.dualis_guard} />}
-          {dhbwModules.some((module) => account?.[module.name]) && <RemoveAllRow />}
+          {account?.dualis_guard && allowed("grades") && <GuardRow guard={account.dualis_guard} />}
+          {modules.some((module) => account?.[module.name]) && <RemoveAllRow />}
         </Section>
 
         <Section title="Timetable">

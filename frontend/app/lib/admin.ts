@@ -29,6 +29,17 @@ export type AdminDetail = {
   sessions: { created_at: string; expires_at: string }[] | null;
   data: Record<string, number> | null;
   storage_bytes: number;
+  features?: string[];
+  all_features?: string[];
+};
+
+export const featureLabels: Record<string, string> = {
+  grades: "Grades (Dualis)",
+  moodle: "Moodle",
+  mail: "Mail",
+  machine: "Machine",
+  lights: "Lights",
+  automation: "Automation (n8n)",
 };
 
 export const dataLabels: Record<string, string> = {

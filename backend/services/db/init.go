@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -42,7 +43,7 @@ func AddSchema(name, schema string) {
 func Setup() error {
 	path := os.Getenv("DB_PATH")
 	if path == "" {
-		return fmt.Errorf("No DB_PATH set!")
+		return errors.New("DB_PATH is not set")
 	}
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -50,13 +51,19 @@ func Setup() error {
 	}
 
 	conn, err := sql.Open("sqlite", "file:"+path+"?"+pragmas)
-	if err != nil { return err }
-	if err := conn.Ping(); err != nil { return err }
+	if err != nil {
+		return err
+	}
+	if err := conn.Ping(); err != nil {
+		return err
+	}
 	conn.SetMaxOpenConns(1)
 
 	for _, name := range schemaFiles {
 		schema, err := schemaFS.ReadFile(name)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 
 		if _, err := conn.Exec(string(schema)); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
@@ -72,4 +79,3 @@ func Setup() error {
 	DB = conn
 	return nil
 }
-

@@ -2,7 +2,7 @@ import { Outlet, redirect } from "react-router";
 import type { Route } from "./+types/app";
 import { Sidebar } from "../components/sidebar";
 import { api } from "../lib/api";
-import { visibleNavItems, type NavState } from "../lib/nav";
+import { featureOfPath, visibleNavItems, type NavState } from "../lib/nav";
 import { clearedSession, readSession } from "../lib/session";
 import { readSidebarOpen } from "../lib/sidebar";
 
@@ -26,11 +26,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
   }
 
+  const nav = navRes.ok ? ((await navRes.json().catch(() => null)) as NavState | null) : null;
+
+  // a page an admin has not enabled for this account is not there for it
+  const feature = featureOfPath(new URL(request.url).pathname);
+  if (feature && nav && !nav.features?.includes(feature)) {
+    throw redirect("/");
+  }
+
   return {
     user: res.ok ? await res.json() : null,
     sidebarOpen: readSidebarOpen(cookie),
-    nav: navRes.ok ? ((await navRes.json().catch(() => null)) as NavState | null) : null,
+    nav,
   };
+}
+
+// The layout checks access on every navigation, not only on the first load.
+export function shouldRevalidate() {
+  return true;
 }
 
 export default function AppLayout({ loaderData }: Route.ComponentProps) {

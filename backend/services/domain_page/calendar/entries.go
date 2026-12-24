@@ -7,12 +7,10 @@ import (
 	"errors"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"home-v4/backend/services/auth"
 	"home-v4/backend/services/db"
 	store "home-v4/backend/store/domain_page"
 	"home-v4/libs/timetable"
@@ -41,30 +39,30 @@ type Item struct {
 	CategoryIDs []string `json:"category_ids"`
 	CanEdit     bool     `json:"can_edit"`
 	SharedBy    string   `json:"shared_by,omitempty"`
-	Title       string `json:"title"`
-	Start       string `json:"start"`
-	End         string `json:"end"`
-	Room        string `json:"room"`
-	Description string `json:"description"`
-	Mark        string `json:"mark"`
-	Teacher     string `json:"teacher,omitempty"`
-	Type        string `json:"type,omitempty"`
-	Topic       string `json:"topic,omitempty"`
-	Info        string `json:"info,omitempty"`
-	IsOnline    bool   `json:"is_online"`
-	IsCancelled bool   `json:"is_cancelled"`
+	Title       string   `json:"title"`
+	Start       string   `json:"start"`
+	End         string   `json:"end"`
+	Room        string   `json:"room"`
+	Description string   `json:"description"`
+	Mark        string   `json:"mark"`
+	Teacher     string   `json:"teacher,omitempty"`
+	Type        string   `json:"type,omitempty"`
+	Topic       string   `json:"topic,omitempty"`
+	Info        string   `json:"info,omitempty"`
+	IsOnline    bool     `json:"is_online"`
+	IsCancelled bool     `json:"is_cancelled"`
 }
 
 type EventInput struct {
 	ID          string   `json:"id"`
 	CategoryID  string   `json:"category_id"`
 	CategoryIDs []string `json:"category_ids"`
-	Title       string `json:"title"`
-	Start       string `json:"start"`
-	End         string `json:"end"`
-	Room        string `json:"room"`
-	Description string `json:"description"`
-	Mark        string `json:"mark"`
+	Title       string   `json:"title"`
+	Start       string   `json:"start"`
+	End         string   `json:"end"`
+	Room        string   `json:"room"`
+	Description string   `json:"description"`
+	Mark        string   `json:"mark"`
 	// "weekly" writes the event once a week for RepeatWeeks weeks; the
 	// occurrences are plain entries that share title, weekday and time
 	Repeat      string `json:"repeat"`
@@ -86,12 +84,12 @@ type Filter struct {
 }
 
 const (
-	SourceCustom        = "custom"
-	MarkNormal          = "normal"
-	MarkImportant       = "important"
-	MarkHidden          = "hidden"
-	RepeatNever  = ""
-	RepeatWeekly = "weekly"
+	SourceCustom  = "custom"
+	MarkNormal    = "normal"
+	MarkImportant = "important"
+	MarkHidden    = "hidden"
+	RepeatNever   = ""
+	RepeatWeekly  = "weekly"
 
 	minRepeatWeeks = 2
 	maxRepeatWeeks = 52
@@ -126,246 +124,6 @@ var (
 	ErrForbidden       = errors.New("not allowed")
 	ErrUnknownUser     = errors.New("unknown user")
 )
-
-const sharedPrefix = "s:"
-
-// categoryKey is how userID names a category: their own by its id, someone
-// else's as "s:<owner>:<id>".
-func categoryKey(userID int64, ref store.CategoryRef) string {
-	if ref.Owner == userID {
-		return ref.ID
-	}
-
-	return sharedPrefix + strconv.FormatInt(ref.Owner, 10) + ":" + ref.ID
-}
-
-func parseCategoryKey(userID int64, key string) (store.CategoryRef, bool) {
-	rest, shared := strings.CutPrefix(key, sharedPrefix)
-	if !shared {
-		return store.CategoryRef{Owner: userID, ID: key}, key != ""
-	}
-
-	owner, id, ok := strings.Cut(rest, ":")
-	ownerID, err := strconv.ParseInt(owner, 10, 64)
-	if !ok || err != nil || id == "" || ownerID == userID {
-		return store.CategoryRef{}, false
-	}
-
-	return store.CategoryRef{Owner: ownerID, ID: id}, true
-}
-
-// access says whether userID sees the category and whether they may put
-// things into it or take them out.
-func access(userID int64, ref store.CategoryRef) (visible, editable bool, err error) {
-	if ref.Owner == userID {
-		_, err := store.CalendarCategoryByID(db.DB, userID, ref.ID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return false, false, nil
-		}
-		return err == nil, err == nil, err
-	}
-
-	share, err := store.CalendarShareFor(db.DB, ref.Owner, ref.ID, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, false, nil
-	}
-	if err != nil {
-		return false, false, err
-	}
-
-	return true, share.CanEdit, nil
-}
-
-// Categories are the user's own categories, each with whom it is shared,
-// followed by the ones others share with them.
-func Categories(userID int64) ([]Category, error) {
-	if err := ensureTimetableCategory(userID); err != nil {
-		return nil, err
-	}
-
-	own, err := store.CalendarCategories(db.DB, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	shared, err := store.SharedCalendarCategories(db.DB, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	list := make([]Category, 0, len(own)+len(shared))
-	for _, c := range own {
-		shares, err := store.CalendarShares(db.DB, userID, c.ID)
-		if err != nil {
-			return nil, err
-		}
-
-		list = append(list, Category{
-			ID: c.ID, Name: c.Name, Color: c.Color, Source: c.Source, Hidden: c.Hidden,
-			Owned: true, CanEdit: true, Shares: shares,
-		})
-	}
-	for _, c := range shared {
-		list = append(list, Category{
-			ID:       categoryKey(userID, store.CategoryRef{Owner: c.OwnerID, ID: c.ID}),
-			Name:     c.Name,
-			Color:    c.Color,
-			Source:   c.Source,
-			Hidden:   c.Hidden,
-			CanEdit:  c.CanEdit,
-			SharedBy: c.OwnerName,
-		})
-	}
-
-	return list, nil
-}
-
-func categoryFor(userID int64, key string) (*Category, error) {
-	list, err := Categories(userID)
-	if err != nil {
-		return nil, err
-	}
-
-	for i := range list {
-		if list[i].ID == key {
-			return &list[i], nil
-		}
-	}
-
-	return nil, ErrNotFound
-}
-
-// SaveCategory writes one of the user's own categories. For a category
-// someone shares with them only the hidden switch is theirs to set, so that
-// is all it changes.
-func SaveCategory(userID int64, in CategoryInput) (*Category, error) {
-	if ref, ok := parseCategoryKey(userID, in.ID); ok && ref.Owner != userID {
-		err := store.SetCalendarShareHidden(db.DB, ref.Owner, ref.ID, userID, in.Hidden)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-
-		return categoryFor(userID, in.ID)
-	}
-
-	name := strings.TrimSpace(in.Name)
-	if name == "" || utf8.RuneCountInString(name) > maxName || !colorPattern.MatchString(in.Color) {
-		return nil, ErrInvalidCategory
-	}
-
-	category := store.CalendarCategory{ID: in.ID, Name: name, Color: in.Color, Hidden: in.Hidden}
-	if category.ID == "" {
-		category.ID = newID()
-	} else {
-		existing, err := store.CalendarCategoryByID(db.DB, userID, category.ID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-		category.Source = existing.Source
-	}
-
-	if err := store.SaveCalendarCategory(db.DB, userID, category); err != nil {
-		return nil, err
-	}
-
-	return categoryFor(userID, category.ID)
-}
-
-// DeleteCategory deletes one of the user's own categories with everything
-// that is in no other category. On a shared one it ends the share for this
-// user only: the category and its entries stay with their owner.
-func DeleteCategory(userID int64, key string) error {
-	ref, ok := parseCategoryKey(userID, key)
-	if !ok {
-		return ErrNotFound
-	}
-
-	if ref.Owner != userID {
-		err := store.DeleteCalendarShare(db.DB, ref.Owner, ref.ID, userID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		return err
-	}
-
-	category, err := store.CalendarCategoryByID(db.DB, userID, ref.ID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if category.Source != "" {
-		return ErrProtected
-	}
-
-	return store.DeleteCalendarCategory(db.DB, userID, ref.ID)
-}
-
-// ShareCategory gives another user a view of one of the owner's categories,
-// or changes whether they may edit it. The timetable is synced per user and
-// stays private.
-func ShareCategory(ownerID int64, id, userName string, canEdit bool) (*Category, error) {
-	category, err := store.CalendarCategoryByID(db.DB, ownerID, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if category.Source != "" {
-		return nil, ErrProtected
-	}
-
-	user, err := findUser(userName)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil || user.ID == ownerID {
-		return nil, ErrUnknownUser
-	}
-
-	if err := store.SetCalendarShare(db.DB, ownerID, id, user.ID, canEdit); err != nil {
-		return nil, err
-	}
-
-	return categoryFor(ownerID, id)
-}
-
-func findUser(name string) (*auth.User, error) {
-	user, err := auth.FindUser(strings.TrimSpace(name))
-	if errors.Is(err, auth.ErrUnknownUser) {
-		return nil, ErrUnknownUser
-	}
-
-	return user, err
-}
-
-func UnshareCategory(ownerID int64, id, userName string) (*Category, error) {
-	user, err := findUser(userName)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil {
-		return nil, ErrUnknownUser
-	}
-
-	err = store.DeleteCalendarShare(db.DB, ownerID, id, user.ID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return categoryFor(ownerID, id)
-}
 
 func Events(userID int64, from, to time.Time, filter Filter) ([]Item, error) {
 	categories, err := Categories(userID)
@@ -766,15 +524,6 @@ func (f Filter) allows(item Item, visible map[string]bool) bool {
 	return true
 }
 
-func ensureTimetableCategory(userID int64) error {
-	return store.EnsureCalendarCategory(db.DB, userID, store.CalendarCategory{
-		ID:     timetableCategoryID,
-		Name:   timetableName,
-		Color:  timetableColor,
-		Source: Timetable,
-	})
-}
-
 func validEntry(in EventInput) (*store.CalendarEntry, error) {
 	if in.Repeat != RepeatNever && in.Repeat != RepeatWeekly {
 		return nil, ErrInvalidRepeat
@@ -820,6 +569,11 @@ func validEntry(in EventInput) (*store.CalendarEntry, error) {
 func parseStamp(raw string) (time.Time, error) {
 	raw = strings.TrimSpace(raw)
 	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t, nil
+	}
+
+	// n8n's date fields send seconds but no zone
+	if t, err := time.ParseInLocation(time.DateOnly+"T"+time.TimeOnly, raw, timetable.Location()); err == nil {
 		return t, nil
 	}
 

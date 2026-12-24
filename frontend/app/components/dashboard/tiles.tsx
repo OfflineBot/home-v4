@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Icon } from "../icons";
 import { Toast } from "../toast";
@@ -143,7 +143,6 @@ export function NoticesTile({ notices }: { notices: NoticeSummary }) {
   );
 }
 
-const refreshMs = 60_000;
 
 // Everything, then the two halves: "Lights Off" and "No LED" read alike but do
 // opposite things, so a rule keeps them apart.

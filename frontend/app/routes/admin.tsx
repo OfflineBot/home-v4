@@ -95,6 +95,9 @@ export async function action({
   if (intent === "link-create" || intent === "link-update" || intent === "link-delete") {
     return linkAction(token, intent, form);
   }
+  if (intent === "features" && name) {
+    return featuresAction(token, name, form.getAll("feature").map(String));
+  }
 
   let path: string;
   let body: Record<string, unknown>;
@@ -125,6 +128,23 @@ export async function action({
   if (res.status === unreachableStatus) {
     return { ok: false, message: "Backend not reachable" };
   }
+  const data = await res.json().catch(() => ({}));
+  return { ok: false, message: adminError(res.status, data.error) };
+}
+
+async function featuresAction(
+  token: string,
+  name: string,
+  features: string[],
+): Promise<ActionResult> {
+  const res = await api("/api/admin/users/features", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name, features }),
+  });
+
+  if (res.ok) return { ok: true, message: "Access saved." };
+  if (res.status === unreachableStatus) return { ok: false, message: "Backend not reachable" };
   const data = await res.json().catch(() => ({}));
   return { ok: false, message: adminError(res.status, data.error) };
 }
@@ -373,7 +393,9 @@ function UserRow({ user, isSelf, detail }: { user: AdminUser; isSelf: boolean; d
           </fetcher.Form>
         )}
       </div>
-      {detail && <UserDetail name={user.name} detail={detail} isSelf={isSelf} />}
+      {detail && (
+        <UserDetail name={user.name} detail={detail} isSelf={isSelf} isAdmin={user.isAdmin} />
+      )}
     </li>
   );
 }

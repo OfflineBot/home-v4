@@ -24,8 +24,9 @@ import (
 var Schema string
 
 type Actor struct {
-	ID    int64
-	Admin bool
+	ID       int64
+	Admin    bool
+	Features []string
 }
 
 type Status struct {

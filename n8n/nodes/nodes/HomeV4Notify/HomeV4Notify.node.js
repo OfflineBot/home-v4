@@ -8,7 +8,7 @@ const screens = [
   { name: "Moodle", value: "/moodle" },
   { name: "Lights", value: "/lights" },
   { name: "Machine", value: "/machine" },
-  { name: "Files", value: "/files" },
+  { name: "Apps", value: "/apps" },
 ];
 
 class HomeV4Notify {

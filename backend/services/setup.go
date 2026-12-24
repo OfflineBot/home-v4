@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"home-v4/backend/services/access"
 	"home-v4/backend/services/auth"
 	"home-v4/backend/services/connections"
 	"home-v4/backend/services/db"
@@ -33,29 +34,34 @@ func Setup() error {
 	db.AddSchema("notify/schema.sql", notify.Schema)
 	db.AddSchema("releases/schema.sql", releases.Schema)
 	db.AddSchema("links/schema.sql", links.Schema)
+	db.AddSchema("access/schema.sql", access.Schema)
 
 	if err := db.Setup(); err != nil {
-		return fmt.Errorf("Database setup failed with error: %w", err)
+		return fmt.Errorf("database setup: %w", err)
+	}
+
+	if err := access.Seed(); err != nil {
+		return fmt.Errorf("access setup: %w", err)
 	}
 
 	if err := calendar.Migrate(); err != nil {
-		return fmt.Errorf("Calendar migration failed with error: %w", err)
+		return fmt.Errorf("calendar migration: %w", err)
 	}
 
 	if err := storage.Setup(); err != nil {
-		return fmt.Errorf("Storage setup failed with error: %w", err)
+		return fmt.Errorf("storage setup: %w", err)
 	}
 
 	if err := auth.Setup(); err != nil {
-		return fmt.Errorf("Auth setup failed with error: %w", err)
+		return fmt.Errorf("auth setup: %w", err)
 	}
 
 	if err := connections.Setup(); err != nil {
-		return fmt.Errorf("Connections setup failed with error: %w", err)
+		return fmt.Errorf("connections setup: %w", err)
 	}
 
 	if err := automation.Setup(); err != nil {
-		return fmt.Errorf("Automation setup failed with error: %w", err)
+		return fmt.Errorf("automation setup: %w", err)
 	}
 	auth.OnDelete(automation.RemoveUser)
 

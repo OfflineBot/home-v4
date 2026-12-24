@@ -25,6 +25,8 @@ import {
   deleteMachine,
   listMachines,
 } from "../../lib/machine.server";
+import { readFeatures } from "../../lib/features.server";
+import { allows } from "../../lib/nav";
 import { requireToken } from "../../lib/session";
 
 const dhbwPath = "/api/connections/dhbw";
@@ -34,12 +36,13 @@ const verifyTimeoutMs = 90000;
 export async function loader({ request }: Route.LoaderArgs) {
   const token = await requireToken(request);
   const headers = { Authorization: `Bearer ${token}` };
-  const [dhbw, timetable, machines, lights, lightProfiles] = await Promise.all([
+  const [dhbw, timetable, machines, lights, lightProfiles, features] = await Promise.all([
     api(dhbwPath, { headers }),
     api(timetablePath, { headers }),
     listMachines(token),
     listLights(token),
     listLightProfiles(token),
+    readFeatures(token),
   ]);
 
   return {
@@ -51,6 +54,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     machines,
     lights,
     lightProfiles,
+    features,
   };
 }
 
@@ -175,17 +179,22 @@ export async function action({
 export default function ConnectionsSettings({
   loaderData,
 }: Route.ComponentProps) {
+  const allowed = (feature: string) => allows(loaderData.features, feature);
+
   return (
     <Stack>
       <DHBWConnection
         account={loaderData.dhbw}
         timetable={loaderData.timetable}
+        allowed={allowed}
       />
-      <MachineConnection machines={loaderData.machines} />
-      <LightsConnection
-        lights={loaderData.lights}
-        profiles={loaderData.lightProfiles}
-      />
+      {allowed("machine") && <MachineConnection machines={loaderData.machines} />}
+      {allowed("lights") && (
+        <LightsConnection
+          lights={loaderData.lights}
+          profiles={loaderData.lightProfiles}
+        />
+      )}
     </Stack>
   );
 }

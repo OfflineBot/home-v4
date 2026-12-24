@@ -1,7 +1,10 @@
 package domainpage
 
 import (
+	"slices"
+
 	"errors"
+	"home-v4/backend/services/access"
 	"log/slog"
 
 	"home-v4/backend/services/auth"
@@ -113,6 +116,12 @@ func deleteLink(c fiber.Ctx) error {
 func navState(c fiber.Ctx) error {
 	user := linkUser(c)
 
+	features, err := access.Of(user)
+	if err != nil {
+		return linkError(c, err)
+	}
+	can := func(feature string) bool { return slices.Contains(features, feature) }
+
 	status, err := connections.StatusByUser(user.ID)
 	if err != nil {
 		return linkError(c, err)
@@ -128,11 +137,15 @@ func navState(c fiber.Ctx) error {
 		return linkError(c, err)
 	}
 
+	// a page shows once it is allowed and, where it needs one, connected
 	return c.JSON(fiber.Map{
-		"grades":  status.Dualis,
-		"mail":    status.Mail,
-		"moodle":  status.Moodle,
-		"machine": len(machines) > 0,
-		"apps":    len(list) > 0,
+		"grades":     can(access.Grades) && status.Dualis,
+		"mail":       can(access.Mail) && status.Mail,
+		"moodle":     can(access.Moodle) && status.Moodle,
+		"machine":    can(access.Machine) && len(machines) > 0,
+		"lights":     can(access.Lights),
+		"automation": can(access.Automation),
+		"apps":       len(list) > 0,
+		"features":   features,
 	})
 }

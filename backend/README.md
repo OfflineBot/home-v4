@@ -51,7 +51,8 @@ all users - never one per user.
 Everything under `/api` needs a session. `CollectRoutes` installs that check for the
 whole group before it registers anything, so a new domain route is protected without
 doing anything for it. Opting out means putting the exact path into `publicPaths` in
-`routes/routes.go` - currently only `/api/health` and `/api/auth/login`. Routes
+`routes/routes.go` (health, login, register, the notify hook, explore and the app
+version) or, for a prefix, into `isPublicPath`. Routes
 registered in `main.go` before `CollectRoutes` are not covered by it.
 
 Domain handlers read the logged in user with:
@@ -182,6 +183,49 @@ rather than a session. Besides the calendar, machine and light routes it answers
 state of what they have already seen themselves, so these stay plain reads. A mailbox
 that is not connected yet answers an empty list instead of an error, because a trigger
 starts polling long before that.
+
+The calendar can also be written: `GET /calendar/categories`, `GET /calendar/events`
+(`from`/`to` as `YYYY-MM-DD`, default the next seven days) and `POST /calendar/events`
+with `title`, `start`, `end` and `category` or `categories`. A category may be given by
+its id or by its name, so a workflow does not need to know ids; only categories the
+account may write to count, shared ones included. The "Home: Calendar" node uses them.
+
+Every route checks the same access as the website (see "Access"): without the
+feature it answers `403` with `{"error":"feature_disabled","feature":"..."}`, and
+`GET /me` lists what the token may use.
+
+## Access
+
+What a user may use besides the calendar and the apps page is up to an admin:
+`grades`, `moodle`, `mail`, `machine`, `lights` and `automation`, stored in
+`user_features` and set with `POST /api/admin/users/features`
+(`{"name":"...","features":["mail"]}`). Admins may use everything.
+
+- The API groups check it with `access.Require`; connection and sync routes that
+  name a module use `access.RequireModule`, the integration API `access.RequireID`.
+- `/api/nav` reports it, so the sidebar, the settings and the dashboard only show
+  what is allowed, and the frontend sends a forbidden page back home.
+- In n8n the home nodes of a missing feature are not offered and cannot be saved.
+- A new user starts without any feature. Everyone who existed when access was
+  introduced got all of them once (`user_features_seeded`), so an update takes
+  nothing away.
+
+## Single sign-on (later)
+
+Not built yet, on purpose. The intended way is OpenID Connect with Authelia:
+
+1. Authelia gets a client for home-v4 with the redirect
+   `https://home.offlinebot.app/api/auth/sso/callback`.
+2. The backend adds `GET /api/auth/sso/start` (redirect with state and PKCE) and the
+   callback, which checks the ID token, finds the user by a new `users.sso_subject`
+   column (linking an existing account by name once) and then calls
+   `startSession` in `services/auth/auth.go`, the same place the password login
+   ends. Approval and access stay as they are.
+3. The frontend gets a "Sign in with SSO" button on the login page and a route that
+   stores the returned token in the session cookie, like the login action does.
+
+Forward auth with a `Remote-User` header would be shorter but trusts a header, which
+is only safe while nothing but the proxy can reach the backend.
 
 ## Releases
 

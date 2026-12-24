@@ -2,6 +2,7 @@ package routes
 
 import (
 	domainpage "home-v4/backend/routes/domain_page"
+	"home-v4/backend/services/access"
 	"io"
 	"slices"
 	"strings"
@@ -31,13 +32,13 @@ func CollectRoutes(r fiber.Router) {
 	authRouter(r.Group("/auth"))
 	connectionsRouter(r.Group("/connections"))
 	syncRouter(r.Group("/sync"))
-	domainpage.MachineRouter(r.Group("/machine"))
-	domainpage.GradesRouter(r.Group("/grades"))
-	domainpage.MoodleRouter(r.Group("/moodle"))
-	domainpage.MailRouter(r.Group("/mail"))
+	domainpage.MachineRouter(r.Group("/machine", access.Require(access.Machine)))
+	domainpage.GradesRouter(r.Group("/grades", access.Require(access.Grades)))
+	domainpage.MoodleRouter(r.Group("/moodle", access.Require(access.Moodle)))
+	domainpage.MailRouter(r.Group("/mail", access.Require(access.Mail)))
 	domainpage.CalendarRouter(r.Group("/calendar"))
-	domainpage.AutomationRouter(r.Group("/automation"))
-	domainpage.LightRouter(r.Group("/lights"))
+	domainpage.AutomationRouter(r.Group("/automation", access.Require(access.Automation)))
+	domainpage.LightRouter(r.Group("/lights", access.Require(access.Lights)))
 	domainpage.NotifyRouter(r.Group("/notifications"))
 	domainpage.ReleasesRouter(r.Group("/releases"))
 	domainpage.LinksRouter(r.Group("/links"))

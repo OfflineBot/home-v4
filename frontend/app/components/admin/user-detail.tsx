@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "../block";
 import { buttonClass, dangerButtonClass } from "../setting-row";
 import { useSubmission } from "../use-submission";
-import { dataLabels, type AdminDetail } from "../../lib/admin";
+import { dataLabels, featureLabels, type AdminDetail } from "../../lib/admin";
 import { formatBytes } from "../../lib/format";
 import { hashPassword, minPasswordLength } from "../../lib/password";
 import { formatStamp, syncError, syncLabels } from "../../lib/sync";
@@ -11,6 +11,7 @@ type UserDetailProps = {
   name: string;
   detail: AdminDetail;
   isSelf: boolean;
+  isAdmin: boolean;
 };
 
 const connectionLabels: [keyof AdminDetail["connections"], string][] = [
@@ -21,7 +22,7 @@ const connectionLabels: [keyof AdminDetail["connections"], string][] = [
   ["timetable", "Timetable"],
 ];
 
-export function UserDetail({ name, detail, isSelf }: UserDetailProps) {
+export function UserDetail({ name, detail, isSelf, isAdmin }: UserDetailProps) {
   const guard = detail.dualis_guard;
   const sessions = detail.sessions ?? [];
   const data = Object.entries(detail.data ?? {}).filter(([, count]) => count > 0);
@@ -35,6 +36,8 @@ export function UserDetail({ name, detail, isSelf }: UserDetailProps) {
           </Badge>
         ))}
       </div>
+
+      <FeaturesForm name={name} detail={detail} isAdmin={isAdmin} />
 
       {(detail.sync ?? []).length > 0 && (
         <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
@@ -77,6 +80,42 @@ export function UserDetail({ name, detail, isSelf }: UserDetailProps) {
         </div>
       )}
     </div>
+  );
+}
+
+// What the user may use besides the calendar and the apps page. It also
+// decides which home-v4 nodes and API calls their n8n workflows get.
+function FeaturesForm({ name, detail, isAdmin }: { name: string; detail: AdminDetail; isAdmin: boolean }) {
+  const { fetcher, busy, toast } = useSubmission();
+  const granted = new Set(detail.features ?? []);
+
+  return (
+    <fetcher.Form method="post" className="flex flex-col gap-2">
+      <input type="hidden" name="name" value={name} />
+      <span className="text-xs text-ui-fg-muted">
+        Access {isAdmin && "· admins can use everything"}
+      </span>
+      <fieldset disabled={isAdmin || busy} className="flex flex-wrap gap-x-4 gap-y-2">
+        {(detail.all_features ?? []).map((feature) => (
+          <label key={feature} className="flex cursor-pointer items-center gap-2 text-sm text-ui-fg">
+            <input
+              type="checkbox"
+              name="feature"
+              value={feature}
+              defaultChecked={isAdmin || granted.has(feature)}
+              className="size-4 accent-[var(--ctp-mauve)]"
+            />
+            {featureLabels[feature] ?? feature}
+          </label>
+        ))}
+      </fieldset>
+      {!isAdmin && (
+        <button type="submit" name="intent" value="features" disabled={busy} className={`${buttonClass} w-fit`}>
+          {busy ? "Saving…" : "Save access"}
+        </button>
+      )}
+      {toast}
+    </fetcher.Form>
   );
 }
 

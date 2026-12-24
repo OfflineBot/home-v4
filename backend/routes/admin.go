@@ -2,6 +2,7 @@ package routes
 
 import (
 	"errors"
+	"home-v4/backend/services/access"
 
 	domainpage "home-v4/backend/routes/domain_page"
 	"home-v4/backend/services/admin"
@@ -32,6 +33,7 @@ func adminRouter(r fiber.Router) {
 		Post("/revoke", adminRevoke).
 		Post("/unlock", adminUnlock).
 		Post("/role", adminRole).
+		Post("/features", adminFeatures).
 		Post("/password", adminSetPassword).
 		Post("/sessions/delete", adminDeleteSessions).
 		Post("/2factor/reset", adminResetTwoFactor).
@@ -199,6 +201,36 @@ func adminRole(c fiber.Ctx) error {
 
 	actor := fiber.Locals[*auth.User](c, auth.ContextKey)
 	return adminResult(c, auth.SetAdmin(actor, body.Name, body.IsAdmin))
+}
+
+func adminFeatures(c fiber.Ctx) error {
+	var body struct {
+		Name     string   `json:"name"`
+		Features []string `json:"features"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return adminError(c, fiber.StatusBadRequest, "invalid_body")
+	}
+
+	user, err := auth.FindUser(body.Name)
+	if err != nil {
+		return adminFailure(c, err)
+	}
+
+	err = access.Set(user.ID, body.Features)
+	if errors.Is(err, access.ErrUnknownFeature) {
+		return adminError(c, fiber.StatusBadRequest, "unknown_feature")
+	}
+	if err != nil {
+		return adminFailure(c, err)
+	}
+
+	features, err := access.Granted(user.ID)
+	if err != nil {
+		return adminFailure(c, err)
+	}
+
+	return c.JSON(fiber.Map{"features": features})
 }
 
 func adminResetTwoFactor(c fiber.Ctx) error {

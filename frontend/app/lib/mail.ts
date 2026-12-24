@@ -67,14 +67,6 @@ export function mailHref(
   return `?${search}`;
 }
 
-export function filterCount(filter: MailFilter) {
-  return (
-    (filter.unread ? 1 : 0) +
-    (filter.attachments ? 1 : 0) +
-    (filter.q ? 1 : 0)
-  );
-}
-
 export function isActiveFolder(folder: MailFolder, ref: string) {
   return folder.id === ref || folder.role === ref;
 }

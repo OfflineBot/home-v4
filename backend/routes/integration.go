@@ -2,6 +2,7 @@ package routes
 
 import (
 	"errors"
+	"home-v4/backend/services/access"
 	"strconv"
 	"strings"
 	"time"
@@ -37,24 +38,33 @@ func integrationRouter(r fiber.Router) {
 		},
 	}))
 
+	need := func(feature string) fiber.Handler {
+		return access.RequireID(feature, integrationUser)
+	}
+	machines := need(access.Machine)
+	lightsOn := need(access.Lights)
+
 	r.
 		Get("/me", integrationMe).
 		Get("/calendar/day", integrationDay).
 		Get("/calendar/upcoming", integrationUpcoming).
 		Get("/calendar/series", integrationSeries).
-		Get("/machines", integrationMachines).
-		Post("/machines/:id/wake", integrationWake).
-		Get("/machines/:id/status", integrationMachineStatus).
-		Get("/lights", integrationLights).
-		Get("/lights/scene", integrationLightScene).
-		Post("/lights/scene", integrationApplyScene).
-		Post("/lights/sleep", integrationStartSleep).
-		Post("/lights/sleep/cancel", integrationCancelSleep).
-		Get("/lights/:id/state", integrationLightState).
-		Post("/lights/:id/state", integrationSetLight).
-		Get("/lights/:id/presets", integrationPresets).
-		Get("/grades", integrationGrades).
-		Get("/mail/recent", integrationMail).
+		Get("/calendar/categories", integrationCategories).
+		Get("/calendar/events", integrationEvents).
+		Post("/calendar/events", integrationCreateEvent).
+		Get("/machines", machines, integrationMachines).
+		Post("/machines/:id/wake", machines, integrationWake).
+		Get("/machines/:id/status", machines, integrationMachineStatus).
+		Get("/lights", lightsOn, integrationLights).
+		Get("/lights/scene", lightsOn, integrationLightScene).
+		Post("/lights/scene", lightsOn, integrationApplyScene).
+		Post("/lights/sleep", lightsOn, integrationStartSleep).
+		Post("/lights/sleep/cancel", lightsOn, integrationCancelSleep).
+		Get("/lights/:id/state", lightsOn, integrationLightState).
+		Post("/lights/:id/state", lightsOn, integrationSetLight).
+		Get("/lights/:id/presets", lightsOn, integrationPresets).
+		Get("/grades", need(access.Grades), integrationGrades).
+		Get("/mail/recent", need(access.Mail), integrationMail).
 		Post("/notify", integrationNotify)
 }
 
@@ -89,6 +99,8 @@ var integrationMessages = map[string]string{
 	"unauthorized":      "The home-v4 token is not valid",
 	"too_many_requests": "Too many requests to home-v4",
 	"invalid_query":     "Invalid day or filter",
+	"invalid_event":     "Check the title, start and end of the event",
+	"invalid_category":  "No calendar category with this id or name that you may write to",
 	"invalid_id":        "Invalid id",
 	"invalid_change":    "Invalid light change",
 	"unknown_scene":     "Unknown light scene",
@@ -103,6 +115,10 @@ func integrationResult(c fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, calendar.ErrInvalidDay), errors.Is(err, calendar.ErrInvalidFilter):
 		return integrationError(c, fiber.StatusBadRequest, "invalid_query")
+	case errors.Is(err, calendar.ErrInvalidEvent), errors.Is(err, calendar.ErrInvalidMark):
+		return integrationError(c, fiber.StatusBadRequest, "invalid_event")
+	case errors.Is(err, calendar.ErrInvalidCategory):
+		return integrationError(c, fiber.StatusBadRequest, "invalid_category")
 	case errors.Is(err, machine.ErrNotFound), errors.Is(err, lights.ErrNotFound):
 		return integrationError(c, fiber.StatusNotFound, "not_found")
 	case errors.Is(err, lights.ErrInvalidChange):
@@ -138,7 +154,122 @@ func dayQuery(c fiber.Ctx) calendar.DayQuery {
 }
 
 func integrationMe(c fiber.Ctx) error {
-	return c.JSON(fiber.Map{"ok": true})
+	features := []string{}
+	for _, feature := range access.Features {
+		if ok, err := access.AllowedID(integrationUser(c), feature); err == nil && ok {
+			features = append(features, feature)
+		}
+	}
+
+	return c.JSON(fiber.Map{"ok": true, "features": features})
+}
+
+func integrationCategories(c fiber.Ctx) error {
+	list, err := calendar.Categories(integrationUser(c))
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	type entry struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		Color     string `json:"color"`
+		CanEdit   bool   `json:"can_edit"`
+		SharedBy  string `json:"shared_by,omitempty"`
+		Timetable bool   `json:"timetable"`
+	}
+
+	out := make([]entry, 0, len(list))
+	for _, category := range list {
+		out = append(out, entry{
+			ID: category.ID, Name: category.Name, Color: category.Color,
+			CanEdit: category.CanEdit && category.Source == "", SharedBy: category.SharedBy,
+			Timetable: category.Source != "",
+		})
+	}
+
+	return c.JSON(fiber.Map{"categories": out})
+}
+
+// integrationEvents lists the events between two days, "from" and "to" as
+// YYYY-MM-DD; without them the next seven days.
+func integrationEvents(c fiber.Ctx) error {
+	fromDay, toDay := c.Query("from"), c.Query("to")
+	if fromDay == "" && toDay == "" {
+		today := time.Now().In(calendar.Location())
+		fromDay = today.Format(time.DateOnly)
+		toDay = today.AddDate(0, 0, 7).Format(time.DateOnly)
+	}
+
+	from, to, err := calendar.ParseRange(fromDay, toDay)
+	if err != nil {
+		return integrationError(c, fiber.StatusBadRequest, "invalid_query")
+	}
+
+	filter, err := calendar.ParseFilter(c.Query("categories"), c.Query("marks"), c.Query("sources"), c.Query("visible"))
+	if err != nil {
+		return integrationError(c, fiber.StatusBadRequest, "invalid_query")
+	}
+
+	events, err := calendar.Events(integrationUser(c), from, to, filter)
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	return c.JSON(fiber.Map{"events": events})
+}
+
+type integrationEventBody struct {
+	Title       string   `json:"title"`
+	Start       string   `json:"start"`
+	End         string   `json:"end"`
+	Category    string   `json:"category"`
+	Categories  []string `json:"categories"`
+	Room        string   `json:"room"`
+	Description string   `json:"description"`
+	Mark        string   `json:"mark"`
+}
+
+// integrationCreateEvent adds an event; categories may be named by id or by
+// name, so a workflow does not need to know the ids.
+func integrationCreateEvent(c fiber.Ctx) error {
+	var body integrationEventBody
+	if err := c.Bind().JSON(&body); err != nil {
+		return integrationError(c, fiber.StatusBadRequest, "invalid_event")
+	}
+
+	userID := integrationUser(c)
+	names := body.Categories
+	if body.Category != "" {
+		names = append([]string{body.Category}, names...)
+	}
+	if len(names) == 0 {
+		return integrationError(c, fiber.StatusBadRequest, "invalid_category")
+	}
+
+	keys := make([]string, 0, len(names))
+	for _, name := range names {
+		key, err := calendar.ResolveCategory(userID, name)
+		if err != nil {
+			return integrationResult(c, err)
+		}
+		keys = append(keys, key)
+	}
+
+	item, err := calendar.SaveEvent(userID, calendar.EventInput{
+		CategoryIDs: keys,
+		Title:       body.Title,
+		Start:       body.Start,
+		End:         body.End,
+		Room:        body.Room,
+		Description: body.Description,
+		Mark:        body.Mark,
+	})
+	if err != nil {
+		return integrationResult(c, err)
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(item)
 }
 
 func integrationDay(c fiber.Ctx) error {

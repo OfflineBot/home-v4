@@ -2,6 +2,7 @@ package domainpage
 
 import (
 	"errors"
+	"home-v4/backend/services/access"
 	"log/slog"
 	"strconv"
 	"time"
@@ -76,7 +77,9 @@ func automationHomeOptions(c fiber.Ctx) error {
 
 func automationActor(c fiber.Ctx) automation.Actor {
 	user := fiber.Locals[*auth.User](c, auth.ContextKey)
-	return automation.Actor{ID: user.ID, Admin: user.IsAdmin}
+	// on failure the actor has no features: home nodes are only hidden then
+	features, _ := access.Of(user)
+	return automation.Actor{ID: user.ID, Admin: user.IsAdmin, Features: features}
 }
 
 func automationError(c fiber.Ctx, status int, code string) error {

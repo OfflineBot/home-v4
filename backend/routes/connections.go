@@ -2,6 +2,7 @@ package routes
 
 import (
 	"errors"
+	"home-v4/backend/services/access"
 	"strconv"
 	"time"
 
@@ -36,9 +37,9 @@ func connectionsRouter(r fiber.Router) {
 		Post("/name", verifyLimit, dhbwSetName).
 		Post("/name/delete", dhbwDeleteName).
 		Post("/passwords/delete", dhbwDeletePasswords).
-		Post("/dualis/reset", dualisReset).
-		Post("/:module/password", verifyLimit, dhbwSetPassword).
-		Post("/:module/password/delete", dhbwDeletePassword)
+		Post("/dualis/reset", access.Require(access.Grades), dualisReset).
+		Post("/:module/password", access.RequireModule("module"), verifyLimit, dhbwSetPassword).
+		Post("/:module/password/delete", access.RequireModule("module"), dhbwDeletePassword)
 
 	r.Group("/timetable").
 		Get("/", timetableStatus).

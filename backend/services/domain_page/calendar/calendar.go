@@ -169,6 +169,11 @@ func Sync(userID int64) error {
 	return store.ReplaceAllCalendarEvents(db.DB, userID, Timetable, events)
 }
 
+// Location is the time zone the calendar counts days in.
+func Location() *time.Location {
+	return timetable.Location()
+}
+
 func ParseRange(fromRaw, toRaw string) (time.Time, time.Time, error) {
 	from, err := parseBound(fromRaw, false)
 	if err != nil {

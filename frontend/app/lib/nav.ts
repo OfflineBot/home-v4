@@ -25,16 +25,42 @@ export type NavState = {
   mail: boolean;
   moodle: boolean;
   machine: boolean;
+  lights: boolean;
+  automation: boolean;
   apps: boolean;
+  // what an admin granted this account; admins have all of them
+  features: string[];
 };
 
 const conditional: Partial<Record<string, keyof NavState>> = {
   apps: "apps",
+  automation: "automation",
   grades: "grades",
+  lights: "lights",
   mail: "mail",
   moodle: "moodle",
   machine: "machine",
 };
+
+// The page that needs a feature, by the first segment of its path.
+const pageFeatures: Record<string, string> = {
+  automation: "automation",
+  grades: "grades",
+  lights: "lights",
+  machine: "machine",
+  mail: "mail",
+  moodle: "moodle",
+};
+
+// Without an answer about features nothing is hidden: the API still refuses
+// what is not allowed.
+export function allows(features: string[] | null, feature: string) {
+  return features === null || features.includes(feature);
+}
+
+export function featureOfPath(pathname: string) {
+  return pageFeatures[pathname.split("/")[1] ?? ""];
+}
 
 // Without an answer from the backend every page stays visible, so a slow or
 // failed request never hides something the user has.
@@ -43,7 +69,7 @@ export function visibleNavItems(state: NavState | null) {
 
   return navItems.filter((item) => {
     const flag = conditional[item.slug];
-    return flag === undefined || state[flag];
+    return flag === undefined || state[flag] === true;
   });
 }
 

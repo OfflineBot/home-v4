@@ -105,10 +105,6 @@ export function lightAddress(url: string) {
   return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
-export function isColor(value: unknown): value is string {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
-}
-
 export function mergeChange(
   pending: LightChange | null,
   change: LightChange,

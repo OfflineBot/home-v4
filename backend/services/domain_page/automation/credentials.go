@@ -59,7 +59,7 @@ func CreateCredential(actor Actor, in CredentialInput) (*Credential, error) {
 		return nil, err
 	}
 	t, known := cat.creds[in.Type]
-	if !known || !credentialTypeAllowed(t, actor.Admin) {
+	if !known || !credentialTypeAllowed(t, actor) {
 		return nil, invalidCredential("type")
 	}
 

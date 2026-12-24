@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"home-v4/backend/services/access"
 	"os"
 
 	"home-v4/backend/services/auth"
@@ -48,6 +49,9 @@ type UserDetail struct {
 	Sessions     []auth.Session     `json:"sessions"`
 	Data         *store.DataCounts  `json:"data"`
 	StorageBytes int64              `json:"storage_bytes"`
+	// what an admin granted; an admin user may use everything anyway
+	Features    []string `json:"features"`
+	AllFeatures []string `json:"all_features"`
 }
 
 func GetOverview() (*Overview, error) {
@@ -98,7 +102,12 @@ func Detail(name string) (*UserDetail, error) {
 		return nil, err
 	}
 
-	detail := &UserDetail{}
+	features, err := access.Granted(user.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	detail := &UserDetail{Features: features, AllFeatures: access.Features}
 	for _, u := range users {
 		if u.ID == user.ID {
 			detail.User = u

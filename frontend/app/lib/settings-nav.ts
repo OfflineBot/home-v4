@@ -38,7 +38,3 @@ export const dangerItem: SettingsItem = {
   hint: "Remove this account for good",
 };
 
-export const settingsSlugs = [
-  ...settingsGroups.flatMap((g) => g.items.map((i) => i.slug)),
-  dangerItem.slug,
-];

@@ -1,32 +1,5 @@
 import type { ReactNode } from "react";
 
-type SettingRowProps = {
-  label: string;
-  hint?: string;
-  control?: ReactNode;
-  children?: ReactNode;
-};
-
-// label, then the inputs, then the action directly below them — the pointer
-// never has to travel across the card to reach the button it just typed into
-export function SettingRow({
-  label,
-  hint,
-  control,
-  children,
-}: SettingRowProps) {
-  return (
-    <div className="border-b border-ui-border-soft py-4 last:border-b-0">
-      <p className="text-sm font-medium text-ui-fg">{label}</p>
-      {hint && (
-        <p className="mt-0.5 text-sm text-ui-fg-muted">{hint}</p>
-      )}
-      {children}
-      {control && <div className="mt-3 flex flex-wrap gap-2">{control}</div>}
-    </div>
-  );
-}
-
 type FieldProps = {
   label: string;
   children: ReactNode;

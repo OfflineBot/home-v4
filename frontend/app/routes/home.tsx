@@ -24,12 +24,14 @@ import { formatGrade, type Semester } from "../lib/grades";
 import { listLights } from "../lib/light.server";
 import type { MailFolder } from "../lib/mail";
 import { courseName } from "../lib/moodle";
+import type { AppLink } from "../lib/links";
 import { homeItem } from "../lib/nav";
 import { requireToken } from "../lib/session";
 
 type CalendarItem = {
   id: string;
   category_id: string;
+  category_ids?: string[];
   title: string;
   start: string;
   end: string;
@@ -40,6 +42,11 @@ type CalendarItem = {
   is_online: boolean;
   is_cancelled: boolean;
 };
+
+// an event in several categories takes the color of the first one
+function firstCategory(item: CalendarItem) {
+  return item.category_ids?.[0] ?? item.category_id;
+}
 
 const refreshMs = 2 * 60_000;
 const minuteMs = 60_000;
@@ -64,7 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     marks: "normal,important",
   });
 
-  const [eventsRes, categoriesRes, accountRes, foldersRes, gradesRes, moodleRes, lights] = await Promise.all([
+  const [eventsRes, categoriesRes, accountRes, foldersRes, gradesRes, moodleRes, lights, linksRes] = await Promise.all([
     api(`/api/calendar/events?${range}`, { headers }),
     api("/api/calendar/categories", { headers }),
     api("/api/connections/dhbw", { headers }),
@@ -72,6 +79,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     api("/api/grades/list", { headers }),
     api("/api/moodle/grades", { headers }),
     listLights(token),
+    api("/api/links", { headers }),
   ]);
 
   const categories = (await json<{ categories?: CalendarCategory[] }>(categoriesRes, {})).categories ?? [];
@@ -89,8 +97,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       online: item.is_online === true,
       cancelled: item.is_cancelled === true,
       important: item.mark === "important",
-      color: byId.get(item.category_id)?.color ?? "blue",
-      category: byId.get(item.category_id)?.name ?? "",
+      color: byId.get(firstCategory(item))?.color ?? "blue",
+      category: byId.get(firstCategory(item))?.name ?? "",
     }))
     .filter((item) => Number.isFinite(item.start) && Number.isFinite(item.end))
     .sort((a, b) => a.start - b.start || a.end - b.end);
@@ -143,11 +151,12 @@ export async function loader({ request }: Route.LoaderArgs) {
       moodle: { keys: moodle.map((entry) => entry.key), baseline: moodleSeen === null },
     },
     lights,
+    apps: (await json<{ links?: AppLink[] }>(linksRes, {})).links ?? [],
   };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { agenda, calendarFailed, mail, notices, lights } = loaderData;
+  const { agenda, calendarFailed, mail, notices, lights, apps } = loaderData;
   const revalidator = useRevalidator();
   const now = useTicker(loaderData.now, minuteMs);
   const plan = useMemo(() => planDay(agenda, now), [agenda, now]);
@@ -173,6 +182,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         mail={mail}
         notices={notices}
         lights={lights}
+        apps={apps}
       />
     </Page>
   );

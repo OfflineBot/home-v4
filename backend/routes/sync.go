@@ -2,6 +2,8 @@ package routes
 
 import (
 	"errors"
+	"home-v4/backend/services/access"
+	"slices"
 	"strconv"
 	"time"
 
@@ -32,8 +34,8 @@ func syncRouter(r fiber.Router) {
 
 	r.
 		Get("/", syncStatus).
-		Post("/:job", syncLimit, syncTrigger).
-		Post("/:job/interval", syncInterval)
+		Post("/:job", access.RequireModule("job"), syncLimit, syncTrigger).
+		Post("/:job/interval", access.RequireModule("job"), syncInterval)
 }
 
 type intervalBody struct {
@@ -47,6 +49,17 @@ func syncStatus(c fiber.Ctx) error {
 	if err != nil {
 		return fiber.ErrInternalServerError
 	}
+
+	features, err := access.Of(user)
+	if err != nil {
+		return fiber.ErrInternalServerError
+	}
+
+	// only the jobs of parts this user may use
+	states = slices.DeleteFunc(states, func(state syncer.State) bool {
+		feature := access.ForModule(state.Job)
+		return feature != "" && !slices.Contains(features, feature)
+	})
 
 	return c.JSON(fiber.Map{"jobs": states})
 }
