@@ -4,8 +4,11 @@
 # reach the proxy on 127.0.0.1:19180.
 #
 # Expected on the host:
-#   /run/secrets/home-v4-env   ADMIN_USER, ADMIN_PASSWORD, TOTP_SECRET_KEY,
-#                              optional SESSION_TTL_MINUTES, PAGES_BASE_URL
+#   /run/secrets/home-v4-env   ADMIN_USER, ADMIN_PASSWORD (8+ characters),
+#                              TOTP_SECRET_KEY (base64 of 32 bytes:
+#                              head -c 32 /dev/urandom | base64),
+#                              SESSION_TTL_MINUTES (required, e.g. 10080),
+#                              optional PAGES_BASE_URL
 #   /var/lib/home-v4/storage   uploaded files
 #   /var/lib/home-v4/git       git repositories
 #
@@ -103,6 +106,11 @@ services:
   proxy:
     build:
       context: ./proxy
+    environment:
+      # the Caddyfile needs a site address; the host reaches the plain
+      # http://:8080 block, so these names only have to be set
+      SITE_ADDRESS: home.localhost
+      PAGES_ADDRESS: pages.localhost
     volumes:
       - caddy-data:/data
       - caddy-config:/config
