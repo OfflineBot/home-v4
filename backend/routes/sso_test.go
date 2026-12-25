@@ -5,10 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"html"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -125,13 +128,26 @@ func start(t *testing.T, app *fiber.App, provider *fakeProvider, target string) 
 	return "", nil
 }
 
+var appLink = regexp.MustCompile(`href="(offlinebot-home://[^"]+)"`)
+
 func callback(t *testing.T, app *fiber.App, state string, cookie *http.Cookie) *url.URL {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/sso/callback?code=good-code&state="+url.QueryEscape(state), nil)
 	if cookie != nil {
 		req.AddCookie(cookie)
 	}
-	location, err := url.Parse(do(t, app, req).Header.Get("Location"))
+	res := do(t, app, req)
+	target := res.Header.Get("Location")
+	if target == "" {
+		// the app's sign-in ends on a page with a link into the app
+		body, _ := io.ReadAll(res.Body)
+		match := appLink.FindSubmatch(body)
+		if match == nil {
+			t.Fatalf("no redirect and no app link (status %d): %s", res.StatusCode, body)
+		}
+		target = html.UnescapeString(string(match[1]))
+	}
+	location, err := url.Parse(target)
 	if err != nil {
 		t.Fatal(err)
 	}

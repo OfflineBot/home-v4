@@ -1,7 +1,9 @@
 package routes
 
 import (
+	"bytes"
 	"errors"
+	"html/template"
 	"log"
 	"net/url"
 	"strings"
@@ -91,8 +93,15 @@ func authSSOCallback(c fiber.Ctx) error {
 		SameSite: fiber.CookieSameSiteLaxMode,
 	})
 
+	finish := func(values url.Values) error {
+		location := auth.SSOReturnURL(target, values)
+		if target == auth.SSOTargetApp {
+			return appReturnPage(c, location, values.Get("error") == "")
+		}
+		return c.Redirect().To(location)
+	}
 	fail := func(reason string) error {
-		return c.Redirect().To(auth.SSOReturnURL(target, url.Values{"error": {reason}}))
+		return finish(url.Values{"error": {reason}})
 	}
 
 	if c.Query("error") != "" {
@@ -115,7 +124,61 @@ func authSSOCallback(c fiber.Ctx) error {
 		return fail("provider")
 	}
 
-	return c.Redirect().To(auth.SSOReturnURL(target, url.Values{"code": {code}}))
+	return finish(url.Values{"code": {code}})
+}
+
+// Browsers differ on following a redirect into an app: Chrome mostly does,
+// Firefox does not. The app's sign-in therefore ends on a small page that
+// tries the jump itself and otherwise offers a link, which every browser
+// hands to the app when tapped.
+var appReturnTemplate = template.Must(template.New("return").Parse(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>{{.Title}}</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#161617;color:#c9c7cd}
+main{text-align:center;padding:24px;max-width:320px}
+h1{font-size:20px;margin:0 0 8px}
+p{margin:0 0 24px;color:#9998a8;font-size:14px}
+a{display:block;padding:14px 20px;border-radius:12px;background:#e29eca;color:#131314;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1>{{.Title}}</h1>
+<p>{{.Text}}</p>
+<a id="back" href="{{.Location}}">Return to the app</a>
+</main>
+<script>location.replace(document.getElementById("back").href)</script>
+</body>
+</html>
+`))
+
+func appReturnPage(c fiber.Ctx, location string, ok bool) error {
+	data := struct {
+		Title, Text string
+		Location    template.URL
+	}{
+		Title:    "Signed in",
+		Text:     "If the app does not open by itself, tap the button.",
+		Location: template.URL(location),
+	}
+	if !ok {
+		data.Title = "Sign-in failed"
+		data.Text = "Return to the app to see why."
+	}
+
+	var page bytes.Buffer
+	if err := appReturnTemplate.Execute(&page, data); err != nil {
+		return err
+	}
+
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
+	return c.Send(page.Bytes())
 }
 
 func authSSOExchange(c fiber.Ctx) error {
