@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, redirect } from "react-router";
 import type { Route } from "./+types/admin";
 import { Links } from "../components/admin/links";
 import { Releases, type ReleaseFile } from "../components/admin/releases";
@@ -104,6 +104,24 @@ export async function action({
   if (intent === "create" && name && passwordHash) {
     path = "create";
     body = { name, passwordHash, is_admin: form.get("is_admin") === "true" };
+  } else if (intent === "rename" && name && passwordHash) {
+    const newName = String(form.get("newName") ?? "").trim();
+    const res = await api("/api/admin/users/rename", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name, newName, passwordHash }),
+    });
+    if (res.ok) {
+      throw redirect(`/admin?${new URLSearchParams({ user: newName })}`);
+    }
+    if (res.status === unreachableStatus) {
+      return { ok: false, message: "Backend not reachable" };
+    }
+    const data = await res.json().catch(() => ({}));
+    return { ok: false, message: adminError(res.status, data.error) };
   } else if (intent === "set-password" && name && passwordHash) {
     path = "password";
     body = { name, passwordHash };

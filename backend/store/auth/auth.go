@@ -122,6 +122,26 @@ func UpdatePassword(conn *sql.DB, userID int64, passwordHash string) error {
 	return nil
 }
 
+func RenameUser(conn *sql.DB, userID int64, name, passwordHash string) error {
+	result, err := conn.Exec(
+		"UPDATE users SET name = ?, password_hash = ? WHERE id = ?",
+		name, passwordHash, userID,
+	)
+	if err != nil {
+		return err
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}
+
 func ApproveUser(conn *sql.DB, userID int64) error {
 	result, err := conn.Exec(
 		"UPDATE users SET approved_at = datetime('now') WHERE id = ? AND approved_at IS NULL",

@@ -63,6 +63,51 @@ func SetPassword(actor *User, name, passwordHash string) error {
 	return store.DeleteSessionsByUser(db.DB, user.ID)
 }
 
+// RenameUser gives an account a new name, for example to match the user name
+// at the identity provider. The client side password hash is salted with the
+// name, so the old password stops working and a new one comes with the
+// rename. Everything else hangs on the user id and stays.
+func RenameUser(actor *User, name, newName, passwordHash string) error {
+	user, err := target(name)
+	if err != nil {
+		return err
+	}
+
+	newName = strings.TrimSpace(newName)
+	if newName == "" {
+		return ErrInvalidCredentials
+	}
+	if newName == user.Name {
+		return ErrNoChange
+	}
+
+	other, err := store.UserByNameFold(db.DB, newName)
+	switch {
+	case err == nil && other.ID != user.ID:
+		return ErrNameTaken
+	case err != nil && !errors.Is(err, sql.ErrNoRows):
+		return err
+	}
+
+	if err := checkClientHash(passwordHash); err != nil {
+		return err
+	}
+	stored, err := bcrypt.GenerateFromPassword([]byte(passwordHash), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	if err := store.RenameUser(db.DB, user.ID, newName, string(stored)); err != nil {
+		return err
+	}
+
+	// the admin renaming their own account keeps the session they work in
+	if user.ID == actor.ID {
+		return nil
+	}
+	return store.DeleteSessionsByUser(db.DB, user.ID)
+}
+
 func RevokeSessions(actor *User, name string) error {
 	user, err := otherUser(actor, name)
 	if err != nil {

@@ -64,6 +64,10 @@ export function UserDetail({ name, detail, isSelf, isAdmin }: UserDetailProps) {
         </p>
       )}
 
+      <div className="border-t border-ui-border-soft pt-4">
+        <RenameForm name={name} />
+      </div>
+
       {!isSelf && (
         <div className="flex flex-col gap-3 border-t border-ui-border-soft pt-4">
           <PasswordForm name={name} />
@@ -165,6 +169,58 @@ function PasswordForm({ name }: { name: string }) {
         />
         <button type="submit" disabled={busy || hashing} className={buttonClass}>
           {busy || hashing ? "Saving…" : "Set"}
+        </button>
+      </div>
+      {toast}
+    </form>
+  );
+}
+
+// the password is hashed with the name, so a rename always sets a new one
+function RenameForm({ name }: { name: string }) {
+  const { fetcher, busy, fieldClass, toast } = useSubmission();
+  const [hashing, setHashing] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const newName = String(values.get("newName") ?? "").trim();
+    const password = String(values.get("password") ?? "");
+    setHashing(true);
+    const passwordHash = await hashPassword(newName, password);
+    setHashing(false);
+    fetcher.submit({ intent: "rename", name, newName, passwordHash }, { method: "post" });
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-1.5">
+      <label htmlFor={`rename-${name}`} className="text-xs text-ui-fg-muted">
+        Rename (sets a new password, the old one stops working)
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id={`rename-${name}`}
+          name="newName"
+          type="text"
+          required
+          defaultValue={name}
+          autoComplete="off"
+          aria-label="New name"
+          className={fieldClass}
+        />
+        <input
+          name="password"
+          type="password"
+          required
+          minLength={minPasswordLength}
+          autoComplete="new-password"
+          placeholder="New password"
+          aria-label="New password"
+          className={fieldClass}
+        />
+        <button type="submit" disabled={busy || hashing} className={buttonClass}>
+          {busy || hashing ? "Saving…" : "Rename"}
         </button>
       </div>
       {toast}

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -213,5 +214,41 @@ func TestSSORefusesForeignBrowsersAndUnknownUsers(t *testing.T) {
 
 	if back := callback(t, app, state, cookie); back.Query().Get("error") != "state" {
 		t.Fatalf("a state worked twice: %s", back)
+	}
+}
+
+func TestRenameLetsSSOFindTheAccount(t *testing.T) {
+	app, provider := setupSSO(t)
+
+	admin, err := auth.FindUser("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := strings.Repeat("ab", 32)
+
+	if err := auth.RenameUser(admin, "admin", "OFFLINEBOT", hash); !errors.Is(err, auth.ErrNameTaken) {
+		t.Fatalf("rename onto a taken name: %v", err)
+	}
+	if _, err := db.DB.Exec("DELETE FROM users WHERE name = 'offlinebot'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := auth.RenameUser(admin, "admin", "offlinebot", "short"); !errors.Is(err, auth.ErrNotClientHashed) {
+		t.Fatalf("rename without a proper hash: %v", err)
+	}
+	if err := auth.RenameUser(admin, "admin", "offlinebot", hash); err != nil {
+		t.Fatal(err)
+	}
+
+	state, cookie := start(t, app, provider, "web")
+	back := callback(t, app, state, cookie)
+	if back.Query().Get("code") == "" {
+		t.Fatalf("renamed account not found: %s", back)
+	}
+
+	login := httptest.NewRequest(http.MethodPost, "/api/auth/login",
+		strings.NewReader(`{"name":"offlinebot","passwordHash":"`+hash+`"}`))
+	login.Header.Set("Content-Type", "application/json")
+	if res := do(t, app, login); res.StatusCode != http.StatusOK {
+		t.Fatalf("password login after rename: %d", res.StatusCode)
 	}
 }

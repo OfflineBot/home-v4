@@ -35,6 +35,7 @@ func adminRouter(r fiber.Router) {
 		Post("/role", adminRole).
 		Post("/features", adminFeatures).
 		Post("/password", adminSetPassword).
+		Post("/rename", adminRename).
 		Post("/sessions/delete", adminDeleteSessions).
 		Post("/2factor/reset", adminResetTwoFactor).
 		Post("/dualis/reset", adminDualisReset).
@@ -137,6 +138,20 @@ func adminSetPassword(c fiber.Ctx) error {
 
 	actor := fiber.Locals[*auth.User](c, auth.ContextKey)
 	return adminResult(c, auth.SetPassword(actor, body.Name, body.PasswordHash))
+}
+
+func adminRename(c fiber.Ctx) error {
+	var body struct {
+		Name         string `json:"name"`
+		NewName      string `json:"newName"`
+		PasswordHash string `json:"passwordHash"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return adminError(c, fiber.StatusBadRequest, "invalid_body")
+	}
+
+	actor := fiber.Locals[*auth.User](c, auth.ContextKey)
+	return adminResult(c, auth.RenameUser(actor, body.Name, body.NewName, body.PasswordHash))
 }
 
 func adminDeleteSessions(c fiber.Ctx) error {
