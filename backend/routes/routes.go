@@ -32,7 +32,9 @@ func CollectRoutes(r fiber.Router) {
 	authRouter(r.Group("/auth"))
 	connectionsRouter(r.Group("/connections"))
 	syncRouter(r.Group("/sync"))
-	domainpage.MachineRouter(r.Group("/machine", access.Require(access.Machine)))
+	// the terminal socket carries no session: its ticket was issued behind the
+	// same access check, so the check is skipped for the socket itself
+	domainpage.MachineRouter(r.Group("/machine", skip.New(access.Require(access.Machine), isTerminalConnect)))
 	domainpage.GradesRouter(r.Group("/grades", access.Require(access.Grades)))
 	domainpage.MoodleRouter(r.Group("/moodle", access.Require(access.Moodle)))
 	domainpage.MailRouter(r.Group("/mail", access.Require(access.Mail)))
@@ -79,6 +81,10 @@ func bufferBody(c fiber.Ctx) error {
 
 	req.SetBody(data)
 	return c.Next()
+}
+
+func isTerminalConnect(c fiber.Ctx) bool {
+	return strings.TrimSuffix(c.Path(), "/") == domainpage.TerminalConnectPath
 }
 
 func isPublicPath(c fiber.Ctx) bool {
