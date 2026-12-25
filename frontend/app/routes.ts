@@ -11,6 +11,7 @@ export default [
     route("register", "routes/register.tsx"),
   ]),
 
+  route("login/sso", "routes/login.sso.ts"),
   route("logout", "routes/logout.tsx"),
   route("calendar/api", "routes/calendar.api.ts"),
   route("sync/:job", "routes/sync.job.ts"),

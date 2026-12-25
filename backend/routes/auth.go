@@ -2,6 +2,8 @@ package routes
 
 import (
 	"errors"
+	"log"
+	"net/url"
 	"strings"
 	"time"
 
@@ -34,7 +36,102 @@ func authRouter(r fiber.Router) {
 		Post("/password", authPassword).
 		Post("/2factor/setup", authTwoFactorSetup).
 		Post("/2factor/confirm", authTwoFactorConfirm).
-		Post("/2factor/disable", authTwoFactorDisable)
+		Post("/2factor/disable", authTwoFactorDisable).
+		Get("/sso", authSSOInfo).
+		Get("/sso/start", authSSOStart).
+		Get("/sso/callback", authSSOCallback).
+		Post("/sso/exchange", authSSOExchange)
+}
+
+// the sign-in state also lives in a cookie, so a callback only completes in
+// the browser that started it
+const ssoStateCookie = "sso_state"
+
+func authSSOInfo(c fiber.Ctx) error {
+	enabled, label := auth.SSOInfo()
+	return c.JSON(fiber.Map{"enabled": enabled, "label": label})
+}
+
+func authSSOStart(c fiber.Ctx) error {
+	target := c.Query("target", auth.SSOTargetWeb)
+
+	location, state, err := auth.SSOStart(c.Context(), target)
+	switch {
+	case errors.Is(err, auth.ErrSSODisabled):
+		return fiber.ErrNotFound
+	case errors.Is(err, auth.ErrSSOBadTarget):
+		return fiber.ErrBadRequest
+	case err != nil:
+		log.Printf("sso start: %v", err)
+		return c.Redirect().To(auth.SSOReturnURL(target, url.Values{"error": {"provider"}}))
+	}
+
+	c.Cookie(&fiber.Cookie{
+		Name:     ssoStateCookie,
+		Value:    state,
+		Path:     "/api/auth/sso",
+		MaxAge:   int((10 * time.Minute).Seconds()),
+		HTTPOnly: true,
+		Secure:   true,
+		SameSite: fiber.CookieSameSiteLaxMode,
+	})
+	return c.Redirect().To(location)
+}
+
+func authSSOCallback(c fiber.Ctx) error {
+	state := c.Query("state")
+	target := auth.SSOTarget(state)
+
+	c.Cookie(&fiber.Cookie{
+		Name:     ssoStateCookie,
+		Path:     "/api/auth/sso",
+		MaxAge:   -1,
+		HTTPOnly: true,
+		Secure:   true,
+		SameSite: fiber.CookieSameSiteLaxMode,
+	})
+
+	fail := func(reason string) error {
+		return c.Redirect().To(auth.SSOReturnURL(target, url.Values{"error": {reason}}))
+	}
+
+	if c.Query("error") != "" {
+		return fail("denied")
+	}
+	if state == "" || c.Cookies(ssoStateCookie) != state {
+		return fail("state")
+	}
+
+	code, err := auth.SSOFinish(c.Context(), state, c.Query("code"))
+	switch {
+	case errors.Is(err, auth.ErrSSONoAccount):
+		return fail("no_account")
+	case errors.Is(err, auth.ErrNotApproved):
+		return fail("not_approved")
+	case errors.Is(err, auth.ErrSSOState):
+		return fail("state")
+	case err != nil:
+		log.Printf("sso callback: %v", err)
+		return fail("provider")
+	}
+
+	return c.Redirect().To(auth.SSOReturnURL(target, url.Values{"code": {code}}))
+}
+
+func authSSOExchange(c fiber.Ctx) error {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return fiber.ErrBadRequest
+	}
+
+	token, expiresAt, err := auth.SSOExchange(body.Code)
+	if err != nil {
+		return fiber.ErrUnauthorized
+	}
+
+	return c.JSON(fiber.Map{"token": token, "expires_at": expiresAt})
 }
 
 func authMiddleware(c fiber.Ctx) error {

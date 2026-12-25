@@ -15,6 +15,8 @@ type AuthFormProps = {
   error?: string | null;
   altHref: string;
   altLabel: string;
+  // the identity provider's name when single sign-on is offered
+  ssoLabel?: string | null;
 };
 
 export function AuthForm({
@@ -25,6 +27,7 @@ export function AuthForm({
   error,
   altHref,
   altLabel,
+  ssoLabel,
 }: AuthFormProps) {
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -142,6 +145,23 @@ export function AuthForm({
                 : submitLabel}
         </button>
       </Form>
+
+      {ssoLabel && !twoFactorRequired && (
+        <>
+          <div className="mt-4 flex items-center gap-3 text-xs text-ui-fg-muted">
+            <span className="h-px flex-1 bg-ui-border" />
+            or
+            <span className="h-px flex-1 bg-ui-border" />
+          </div>
+          {/* a document navigation: the backend answers with a redirect to the provider */}
+          <a
+            href="/api/auth/sso/start?target=web"
+            className="mt-4 flex h-9 items-center justify-center rounded-md border border-ui-border-strong px-4 text-sm font-medium text-ui-fg outline-none hover:bg-ui-field focus-visible:ring-2 focus-visible:ring-ui-ring"
+          >
+            Sign in with {ssoLabel}
+          </a>
+        </>
+      )}
 
       <Toast
         key={attempt}

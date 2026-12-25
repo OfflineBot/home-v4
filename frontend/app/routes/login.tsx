@@ -8,6 +8,25 @@ export function meta() {
   return [{ title: "Login" }];
 }
 
+const ssoErrors: Record<string, string> = {
+  no_account: "No account with this name here, ask an admin to create it",
+  not_approved: "An admin has to approve this account first",
+  denied: "Sign-in was cancelled",
+  state: "Sign-in expired, try again",
+  provider: "The identity provider is not reachable",
+};
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const res = await api("/api/auth/sso");
+  const sso = res.ok ? await res.json().catch(() => null) : null;
+  const reason = new URL(request.url).searchParams.get("sso_error");
+
+  return {
+    ssoLabel: sso?.enabled ? (sso.label as string) : null,
+    ssoError: reason ? (ssoErrors[reason] ?? "Sign-in failed") : null,
+  };
+}
+
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
 
@@ -59,13 +78,17 @@ export async function action({ request }: Route.ActionArgs) {
   });
 }
 
-export default function Login({ actionData }: Route.ComponentProps) {
+export default function Login({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   return (
     <AuthForm
       title="Sign in"
       submitLabel="Sign in"
       twoFactorRequired={actionData?.twoFactorRequired}
-      error={actionData?.error}
+      error={actionData?.error ?? loaderData?.ssoError}
+      ssoLabel={loaderData?.ssoLabel}
       altHref="/register"
       altLabel="No account yet? Register"
     />

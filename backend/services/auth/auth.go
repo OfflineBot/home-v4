@@ -67,6 +67,8 @@ func Setup() error {
 		return err
 	}
 
+	setupSSO()
+
 	if err := store.DeleteExpiredSessions(db.DB); err != nil {
 		return err
 	}
@@ -112,9 +114,9 @@ func Login(name, password, code string) (string, time.Time, error) {
 	return startSession(user.ID)
 }
 
-// startSession is where every way of signing in ends: the password login
-// today, a single sign-on callback later. It hands out the bearer token the
-// frontend keeps in its session cookie.
+// startSession is where every way of signing in ends: the password login and
+// the single sign-on callback. It hands out the bearer token the frontend
+// keeps in its session cookie.
 func startSession(userID int64) (string, time.Time, error) {
 	token, hash, err := newToken()
 	if err != nil {

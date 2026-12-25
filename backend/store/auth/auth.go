@@ -35,6 +35,17 @@ func UserByName(conn *sql.DB, name string) (*User, error) {
 	))
 }
 
+// UserByNameFold matches a name from the identity provider, which may differ
+// from the stored one in case only.
+func UserByNameFold(conn *sql.DB, name string) (*User, error) {
+	return scanUser(conn.QueryRow(`
+		SELECT id, name, password_hash, is_admin, approved_at IS NOT NULL
+		FROM users WHERE name = ? COLLATE NOCASE
+		ORDER BY name = ? DESC LIMIT 1`,
+		name, name,
+	))
+}
+
 func UserBySession(conn *sql.DB, tokenHash string) (*User, time.Time, error) {
 	var user User
 	var expires string

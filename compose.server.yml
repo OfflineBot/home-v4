@@ -8,6 +8,14 @@
 #                              TOTP_SECRET_KEY (base64 of 32 bytes:
 #                              head -c 32 /dev/urandom | base64),
 #                              SESSION_TTL_MINUTES (required, e.g. 10080)
+#                              optional single sign-on through Pocket ID:
+#                              OIDC_ISSUER, OIDC_CLIENT_ID,
+#                              OIDC_CLIENT_SECRET, OIDC_REDIRECT_URL
+#                              (https://offlinebot.app/api/auth/sso/callback)
+#
+# auth.offlinebot.app is tailnet-only and has no public DNS record, so the
+# backend reaches it through the host's nginx (extra_hosts below); the host
+# lets the docker bridges in on 443 for that.
 #
 # The source is read from the nix store, so nothing in this file writes to
 # the project directory: all data lives in named volumes.
@@ -18,6 +26,8 @@ services:
       context: ./backend
       target: prod
     env_file: /run/secrets/home-v4-env
+    extra_hosts:
+      - "auth.offlinebot.app:host-gateway"
     environment:
       PORT: 8080
       DB_PATH: /data/home.db
