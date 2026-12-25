@@ -31,7 +31,9 @@ func MachineRouter(r fiber.Router) {
 
 	r.Group("/terminals").
 		Post("/new", newTerminal).
+		Post("/update", updateTerminal).
 		Post("/delete", deleteTerminal).
+		Post("/shutdown", shutdownMachine).
 		Get("/list", listTerminals).
 		Post("/sessions", listTmuxSessions).
 		Post("/ticket", terminalTicket).
@@ -71,6 +73,8 @@ func machineResult(c fiber.Ctx, err error) error {
 		return machineError(c, fiber.StatusBadGateway, "unreachable")
 	case errors.Is(err, machine.ErrAuthFailed):
 		return machineError(c, fiber.StatusUnauthorized, "auth_failed")
+	case errors.Is(err, machine.ErrShutdownRefused):
+		return machineError(c, fiber.StatusForbidden, "shutdown_refused")
 	case errors.Is(err, machine.ErrHostKeyChanged):
 		return machineError(c, fiber.StatusConflict, "host_key_changed")
 	default:
@@ -122,6 +126,36 @@ func newTerminal(c fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(created)
+}
+
+func updateTerminal(c fiber.Ctx) error {
+	var body machine.Machine
+	if err := c.Bind().JSON(&body); err != nil {
+		return machineError(c, fiber.StatusBadRequest, "invalid_body")
+	}
+
+	user := fiber.Locals[*auth.User](c, auth.ContextKey)
+
+	updated, err := machine.Update(user.ID, body.ID, body)
+	if err != nil {
+		return machineResult(c, err)
+	}
+
+	return c.JSON(updated)
+}
+
+func shutdownMachine(c fiber.Ctx) error {
+	var body sessionsInput
+	if err := c.Bind().JSON(&body); err != nil {
+		return machineError(c, fiber.StatusBadRequest, "invalid_body")
+	}
+
+	user := fiber.Locals[*auth.User](c, auth.ContextKey)
+	if err := machine.Shutdown(user.ID, body.ID, body.Password); err != nil {
+		return machineResult(c, err)
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func deleteTerminal(c fiber.Ctx) error {

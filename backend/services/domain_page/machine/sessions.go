@@ -58,38 +58,13 @@ func Sessions(userID, machineID int64, password string) (*SessionList, error) {
 	}
 	defer release(userID)
 
-	addr := net.JoinHostPort(m.IP, strconv.Itoa(int(m.SSHPort)))
-
-	conn, err := net.DialTimeout("tcp", addr, dialWait)
-	if err != nil {
-		return nil, ErrUnreachable
-	}
-	defer conn.Close()
-
 	list := &SessionList{Tmux: tmuxOK, Sessions: []TmuxSession{}}
 
-	config := &ssh.ClientConfig{
-		User: m.Username,
-		Auth: []ssh.AuthMethod{
-			ssh.Password(password),
-			ssh.KeyboardInteractive(sameAnswer(password)),
-		},
-		HostKeyCallback: pinHost(userID, machineID, known, list),
-	}
-	if known != nil {
-		config.HostKeyAlgorithms = hostKeyAlgorithms(known.Type)
-	}
-
-	conn.SetDeadline(time.Now().Add(listWindow))
-	sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+	client, err := dialSSH(userID, m, known, password, list)
 	if err != nil {
-		return nil, listFailure(err)
+		return nil, err
 	}
-
-	client := ssh.NewClient(sshConn, chans, reqs)
 	defer client.Close()
-
-	conn.SetDeadline(time.Now().Add(listWindow))
 
 	session, err := client.NewSession()
 	if err != nil {
@@ -111,6 +86,39 @@ func Sessions(userID, machineID int64, password string) (*SessionList, error) {
 	list.Sessions = parseSessions(string(out))
 
 	return list, nil
+}
+
+// dialSSH logs in with the password, pinning the host key on first contact
+// like the terminal does. The connection lives for listWindow at most.
+func dialSSH(userID int64, m *Machine, known *HostKey, password string, list *SessionList) (*ssh.Client, error) {
+	addr := net.JoinHostPort(m.IP, strconv.Itoa(int(m.SSHPort)))
+
+	conn, err := net.DialTimeout("tcp", addr, dialWait)
+	if err != nil {
+		return nil, ErrUnreachable
+	}
+
+	config := &ssh.ClientConfig{
+		User: m.Username,
+		Auth: []ssh.AuthMethod{
+			ssh.Password(password),
+			ssh.KeyboardInteractive(sameAnswer(password)),
+		},
+		HostKeyCallback: pinHost(userID, m.ID, known, list),
+	}
+	if known != nil {
+		config.HostKeyAlgorithms = hostKeyAlgorithms(known.Type)
+	}
+
+	conn.SetDeadline(time.Now().Add(listWindow))
+	sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+	if err != nil {
+		conn.Close()
+		return nil, listFailure(err)
+	}
+
+	conn.SetDeadline(time.Now().Add(listWindow))
+	return ssh.NewClient(sshConn, chans, reqs), nil
 }
 
 func pinHost(userID, machineID int64, known *HostKey, list *SessionList) ssh.HostKeyCallback {

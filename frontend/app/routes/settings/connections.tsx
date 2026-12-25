@@ -24,6 +24,7 @@ import {
   createMachine,
   deleteMachine,
   listMachines,
+  updateMachine,
 } from "../../lib/machine.server";
 import { readFeatures } from "../../lib/features.server";
 import { allows } from "../../lib/nav";
@@ -146,6 +147,7 @@ export async function action({
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   if (intent === "add-machine") return createMachine(token, form);
+  if (intent === "update-machine") return updateMachine(token, form);
   if (intent === "delete-machine") return deleteMachine(token, form);
   if (intent === "add-light") return createLight(token, form);
   if (intent === "set-light-profile") return setLightProfile(token, form);

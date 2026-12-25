@@ -29,6 +29,29 @@ func CreateMachine(conn *sql.DB, m Machine) (int64, error) {
 	return result.LastInsertId()
 }
 
+func UpdateMachine(conn *sql.DB, m Machine) error {
+	result, err := conn.Exec(`
+		UPDATE machines SET name = ?, mac = ?, username = ?, broadcast = ?, ip = ?,
+			ssh_port = ?, wake_on_lan_port = ?
+		WHERE owner_id = ? AND id = ?`,
+		m.Name, m.MAC, m.Username, m.Broadcast, m.IP, m.SSHPort, m.WakeOnLanPort,
+		m.OwnerID, m.ID,
+	)
+	if err != nil {
+		return err
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}
+
 func MachinesByOwner(conn *sql.DB, ownerID int64) ([]Machine, error) {
 	rows, err := conn.Query(
 		"SELECT "+machineColumns+" FROM machines WHERE owner_id = ? ORDER BY name",

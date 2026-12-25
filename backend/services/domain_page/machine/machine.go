@@ -76,6 +76,27 @@ func Create(userID int64, m Machine) (*Machine, error) {
 	return store.MachineByID(db.DB, userID, id)
 }
 
+func Update(userID, id int64, m Machine) (*Machine, error) {
+	clean, err := validate(m)
+	if err != nil {
+		return nil, err
+	}
+	clean.OwnerID = userID
+	clean.ID = id
+
+	err = store.UpdateMachine(db.DB, *clean)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, ErrNotFound
+	case err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed"):
+		return nil, ErrDuplicate
+	case err != nil:
+		return nil, err
+	}
+
+	return store.MachineByID(db.DB, userID, id)
+}
+
 func Delete(userID, id int64) error {
 	err := store.DeleteMachine(db.DB, userID, id)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -40,23 +40,28 @@ function port(value: FormDataEntryValue | null) {
   return Number.isInteger(number) && number >= 1 && number <= 65535 ? number : 0;
 }
 
-export function createMachine(token: string, form: FormData): Promise<Result> {
+function machineFields(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? "").trim();
 
-  return post(
-    token,
-    "/terminals/new",
-    {
-      name: text("name"),
-      mac: text("mac"),
-      username: text("username"),
-      broadcast: text("broadcast"),
-      ip: text("ip"),
-      ssh_port: port(form.get("ssh_port")),
-      wake_on_lan_port: port(form.get("wake_on_lan_port")),
-    },
-    "Machine added.",
-  );
+  return {
+    name: text("name"),
+    mac: text("mac"),
+    username: text("username"),
+    broadcast: text("broadcast"),
+    ip: text("ip"),
+    ssh_port: port(form.get("ssh_port")),
+    wake_on_lan_port: port(form.get("wake_on_lan_port")),
+  };
+}
+
+export function createMachine(token: string, form: FormData): Promise<Result> {
+  return post(token, "/terminals/new", machineFields(form), "Machine added.");
+}
+
+export async function updateMachine(token: string, form: FormData): Promise<Result> {
+  const id = machineId(form);
+  if (!id) return { ok: false, message: "Unknown machine." };
+  return post(token, "/terminals/update", { id, ...machineFields(form) }, "Machine saved.");
 }
 
 function machineId(form: FormData) {
