@@ -1,6 +1,7 @@
 package machine
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
 	"io"
@@ -12,11 +13,28 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// root powers off directly; anyone else goes through sudo, which reads the
-// same password from stdin and prints no prompt
-const shutdownCommand = `if [ "$(id -u)" = 0 ]; then systemctl poweroff; else sudo -S -p '' systemctl poweroff; fi`
+// The login shell may be anything (fish, nushell, ...), so the command runs
+// in sh. root powers off directly; anyone else goes through sudo, which reads
+// the same password from stdin and prints no prompt.
+const shutdownCommand = `sh -c 'if [ "$(id -u)" = 0 ]; then exec systemctl poweroff --check-inhibitors=no; fi; ` +
+	`exec sudo -S -p "" systemctl poweroff --check-inhibitors=no'`
 
-var ErrShutdownRefused = errors.New("shutdown refused")
+const maxShutdownOutput = 400
+
+var (
+	ErrSudoPassword    = errors.New("sudo rejected the password")
+	ErrShutdownRefused = errors.New("shutdown refused")
+)
+
+// ShutdownError carries what the machine printed when powering off failed
+// for a reason other than sudo.
+type ShutdownError struct {
+	Detail string
+}
+
+func (e *ShutdownError) Error() string {
+	return "shutdown failed: " + e.Detail
+}
 
 // Shutdown logs in with the password and powers the machine off. The SSH
 // password doubles as the sudo password.
@@ -52,7 +70,10 @@ func Shutdown(userID, machineID int64, password string) error {
 	}
 	defer session.Close()
 
+	var output bytes.Buffer
 	session.Stdin = strings.NewReader(password + "\n")
+	session.Stdout = &output
+	session.Stderr = &output
 	err = session.Run(shutdownCommand)
 
 	// a machine going down often drops the connection before the command
@@ -64,7 +85,31 @@ func Shutdown(userID, machineID int64, password string) error {
 
 	var exit *ssh.ExitError
 	if errors.As(err, &exit) {
-		return ErrShutdownRefused
+		return shutdownFailure(output.String())
 	}
 	return listFailure(err)
+}
+
+func shutdownFailure(output string) error {
+	lower := strings.ToLower(output)
+	switch {
+	case strings.Contains(lower, "incorrect password"),
+		strings.Contains(lower, "sorry, try again"),
+		strings.Contains(lower, "authentication failure"),
+		strings.Contains(lower, "a password is required"):
+		return ErrSudoPassword
+	case strings.Contains(lower, "not in the sudoers"),
+		strings.Contains(lower, "is not allowed to"),
+		strings.Contains(lower, "may not run sudo"):
+		return ErrShutdownRefused
+	}
+
+	detail := strings.TrimSpace(output)
+	if len(detail) > maxShutdownOutput {
+		detail = detail[:maxShutdownOutput]
+	}
+	if detail == "" {
+		detail = "the shutdown command failed"
+	}
+	return &ShutdownError{Detail: detail}
 }

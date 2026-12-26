@@ -3,8 +3,16 @@ import { useNavigate } from "react-router";
 import { Badge } from "../block";
 import { Icon } from "../icons";
 import { buttonClass, primaryButtonClass } from "../setting-row";
+import { Toast } from "../toast";
 import { useSubmission } from "../use-submission";
+import { PasswordDialog } from "./password-dialog";
 import { machineHref, type Machine, type MachineStatus } from "../../lib/machine";
+import {
+  forgetPassword,
+  machineRequest,
+  rememberPassword,
+  sshActionError,
+} from "../../lib/machine-password";
 
 const slowPollMs = 20_000;
 const fastPollMs = 3_000;
@@ -62,6 +70,31 @@ export function MachineControls({
   const [wakingSince, setWakingSince] = useState<number | null>(null);
   const waking = wakingSince !== null;
   const status = useMachineStatus(machine.id, waking);
+  const [asking, setAsking] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const [notice, setNotice] = useState({ message: "", count: 0 });
+
+  async function shutdown(password: string) {
+    setStopping(true);
+    setStopError(null);
+    try {
+      const { ok, data } = await machineRequest(machine.id, "shutdown", password);
+      if (ok) {
+        rememberPassword(machine.id, password);
+        setAsking(false);
+        setNotice((current) => ({ message: `${machine.name} is shutting down.`, count: current.count + 1 }));
+        return;
+      }
+      const code = typeof data.error === "string" ? data.error : undefined;
+      if (code === "auth_failed") forgetPassword(machine.id);
+      setStopError(sshActionError(code, typeof data.detail === "string" ? data.detail : undefined));
+    } catch {
+      setStopError("The server is not reachable.");
+    } finally {
+      setStopping(false);
+    }
+  }
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) setWakingSince(Date.now());
@@ -112,6 +145,7 @@ export function MachineControls({
         <Badge tone={tone}>{label}</Badge>
       </span>
 
+      {status.online !== true && (
       <button
         type="button"
         disabled={busy}
@@ -122,11 +156,39 @@ export function MachineControls({
           )
         }
         title={`Wake ${machine.name}`}
-        className={`${status.online ? buttonClass : primaryButtonClass} inline-flex items-center gap-1.5`}
+        className={`${primaryButtonClass} inline-flex items-center gap-1.5`}
       >
         <Icon name="power" className="size-4" />
         {busy ? "Sending…" : "Wake"}
       </button>
+      )}
+      {status.online !== false && !waking && (
+        <button
+          type="button"
+          onClick={() => {
+            setStopError(null);
+            setAsking(true);
+          }}
+          title={`Shut down ${machine.name}`}
+          className={`${buttonClass} inline-flex items-center gap-1.5`}
+        >
+          <Icon name="power" className="size-4 text-ui-danger" />
+          <span className="hidden sm:inline">Shut down</span>
+        </button>
+      )}
+      <PasswordDialog
+        open={asking}
+        machine={machine}
+        title={`Shut down ${machine.name}?`}
+        text="Open terminals and unsaved work on the machine are lost."
+        confirm="Shut down"
+        danger
+        busy={stopping}
+        error={stopError}
+        onSubmit={(password) => void shutdown(password)}
+        onClose={() => setAsking(false)}
+      />
+      <Toast key={notice.count} message={notice.count > 0 ? notice.message : null} />
       {toast}
     </>
   );

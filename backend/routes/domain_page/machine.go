@@ -73,6 +73,8 @@ func machineResult(c fiber.Ctx, err error) error {
 		return machineError(c, fiber.StatusBadGateway, "unreachable")
 	case errors.Is(err, machine.ErrAuthFailed):
 		return machineError(c, fiber.StatusUnauthorized, "auth_failed")
+	case errors.Is(err, machine.ErrSudoPassword):
+		return machineError(c, fiber.StatusForbidden, "sudo_password")
 	case errors.Is(err, machine.ErrShutdownRefused):
 		return machineError(c, fiber.StatusForbidden, "shutdown_refused")
 	case errors.Is(err, machine.ErrHostKeyChanged):
@@ -152,6 +154,10 @@ func shutdownMachine(c fiber.Ctx) error {
 
 	user := fiber.Locals[*auth.User](c, auth.ContextKey)
 	if err := machine.Shutdown(user.ID, body.ID, body.Password); err != nil {
+		var failed *machine.ShutdownError
+		if errors.As(err, &failed) {
+			return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "shutdown_failed", "detail": failed.Detail})
+		}
 		return machineResult(c, err)
 	}
 

@@ -9,6 +9,7 @@ import (
 	"net"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"home-v4/backend/services/db"
@@ -21,6 +22,7 @@ import (
 type fakeSSH struct {
 	addr    string
 	status  uint32
+	stderr  string
 	command chan string
 	stdin   chan string
 }
@@ -91,6 +93,9 @@ func (f *fakeSSH) serve(conn net.Conn, config *ssh.ServerConfig) {
 				n, _ := io.ReadAtLeast(channel, buf, 1)
 				f.stdin <- string(buf[:n])
 
+				if f.stderr != "" {
+					channel.Stderr().Write([]byte(f.stderr))
+				}
 				status := make([]byte, 4)
 				binary.BigEndian.PutUint32(status, f.status)
 				channel.SendRequest("exit-status", false, status)
@@ -143,12 +148,40 @@ func TestShutdownRunsPoweroffWithThePasswordForSudo(t *testing.T) {
 	}
 }
 
+func TestShutdownTellsAWrongSudoPasswordApart(t *testing.T) {
+	server := startFakeSSH(t, 1)
+	server.stderr = "Sorry, try again.\nsudo: 1 incorrect password attempt\n"
+	id := machineFor(t, server.addr)
+
+	if err := Shutdown(1, id, "pw"); !errors.Is(err, ErrSudoPassword) {
+		t.Fatalf("wrong sudo password: %v", err)
+	}
+}
+
 func TestShutdownReportsARefusal(t *testing.T) {
 	server := startFakeSSH(t, 1)
+	server.stderr = "me is not in the sudoers file.\n"
 	id := machineFor(t, server.addr)
 
 	if err := Shutdown(1, id, "pw"); !errors.Is(err, ErrShutdownRefused) {
 		t.Fatalf("refused sudo: %v", err)
+	}
+}
+
+func TestShutdownPassesOtherFailuresOn(t *testing.T) {
+	server := startFakeSSH(t, 1)
+	server.stderr = "Operation inhibited by \"gdm\"\n"
+	id := machineFor(t, server.addr)
+
+	var failed *ShutdownError
+	if err := Shutdown(1, id, "pw"); !errors.As(err, &failed) || !strings.Contains(failed.Detail, "inhibited") {
+		t.Fatalf("other failure: %v", err)
+	}
+}
+
+func TestShutdownCommandRunsInSh(t *testing.T) {
+	if !strings.HasPrefix(shutdownCommand, "sh -c '") || !strings.HasPrefix(tmuxListCommand, "sh -c '") {
+		t.Fatal("commands must not depend on the login shell")
 	}
 }
 

@@ -73,10 +73,10 @@ const (
 	tmuxSettle      = 2 * time.Second
 	maxSessionName  = 64
 	tmuxMissingCode = 7
-	tmuxListCommand = "command -v tmux >/dev/null 2>&1 || exit 7; " +
+	tmuxListCommand = "sh -c 'command -v tmux >/dev/null 2>&1 || exit 7; " +
 		"tmux list-sessions -F " +
-		"'#{session_name}\t#{session_windows}\t#{session_attached}" +
-		"\t#{session_created}\t#{session_activity}' 2>/dev/null; exit 0"
+		"\"#{session_name}\t#{session_windows}\t#{session_attached}" +
+		"\t#{session_created}\t#{session_activity}\" 2>/dev/null; exit 0'"
 )
 
 var normalClosure = []byte{0x03, 0xe8}

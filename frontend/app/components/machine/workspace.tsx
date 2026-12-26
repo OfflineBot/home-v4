@@ -4,10 +4,18 @@ import { Icon } from "../icons";
 import { buttonClass, dangerButtonClass } from "../setting-row";
 import { Toast } from "../toast";
 import { HostKeyChangedDialog, HostKeyDialog } from "./hostkey-dialog";
+import { PasswordDialog } from "./password-dialog";
 import { PromptDialog } from "./prompt-dialog";
 import { SessionList } from "./session-list";
 import { TerminalView, type TerminalSink } from "./terminal-view";
 import type { Machine } from "../../lib/machine";
+import {
+  forgetPassword,
+  machineRequest,
+  recallPassword,
+  rememberPassword,
+  sshActionError,
+} from "../../lib/machine-password";
 import {
   forgetSession,
   liveSessions,
@@ -84,36 +92,9 @@ function newTab(session: string, opened: boolean): Tab {
   return { id: tabId(), session, title: "", status: { phase: "connecting" }, opened, generation: 0 };
 }
 
-function tabsKey(machine: Machine) {
-  return `machine:${machine.id}:tabs`;
-}
-
-function readTabs(machine: Machine): { sessions: string[]; active: number } | null {
+function dropStoredTabs(machine: Machine) {
   try {
-    const raw = window.localStorage.getItem(tabsKey(machine));
-    const value = raw ? JSON.parse(raw) : null;
-    if (!Array.isArray(value?.sessions)) return null;
-    return {
-      sessions: value.sessions.filter(
-        (entry: unknown): entry is string =>
-          typeof entry === "string" && sessionNameError(entry) === null,
-      ),
-      active: Number(value.active) || 0,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeTabs(machine: Machine, tabs: Tab[], active: string | null) {
-  try {
-    window.localStorage.setItem(
-      tabsKey(machine),
-      JSON.stringify({
-        sessions: tabs.map((tab) => tab.session),
-        active: Math.max(0, tabs.findIndex((tab) => tab.id === active)),
-      }),
-    );
+    window.localStorage.removeItem(`machine:${machine.id}:tabs`);
   } catch {
     return;
   }
@@ -145,6 +126,10 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
   const [recent, setRecent] = useState<string[]>([]);
   const [live, setLive] = useState<TmuxSession[]>([]);
   const [hasTmux, setHasTmux] = useState(true);
+  const [fresh, setFresh] = useState(false);
+  const [listing, setListing] = useState(false);
+  const [askList, setAskList] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [failure, setFailure] = useState({ message: "", attempt: 0 });
@@ -157,17 +142,70 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
     setFailure((current) => ({ message, attempt: current.attempt + 1 }));
   }, []);
 
-  useEffect(() => {
-    const stored = readTabs(machine);
-    const known = recentSessions(machine);
-    const names = (stored?.sessions ?? []).filter((name, index, all) => all.indexOf(name) === index);
-    if (names.length === 0) names.push(known[0] ?? "main");
+  const applyList = useCallback(
+    (installed: boolean, sessions: TmuxSession[]) => {
+      setHasTmux(installed);
+      setLive(sessions);
+      setFresh(true);
+      storeLive(machine, sessions.map((entry) => entry.name));
+    },
+    [machine],
+  );
 
-    const activeIndex = Math.min(stored?.active ?? 0, names.length - 1);
-    const restored = names.map((name, index) => newTab(name, index === activeIndex));
-    setTabs(restored);
-    setActive(restored[activeIndex]?.id ?? null);
-    setRecent(known);
+  const listSessions = useCallback(
+    async (password: string) => {
+      setListing(true);
+      setListError(null);
+      try {
+        const { ok, data } = await machineRequest(machine.id, "sessions", password);
+        if (ok) {
+          rememberPassword(machine.id, password);
+          setAskList(false);
+          const raw = Array.isArray(data.sessions) ? (data.sessions as Record<string, unknown>[]) : [];
+          applyList(
+            data.tmux !== "missing",
+            raw.map((entry) => ({
+              name: String(entry?.name ?? ""),
+              windows: Number(entry?.windows) || 0,
+              attached: Boolean(entry?.attached),
+              created: Number(entry?.created) || 0,
+              activity: Number(entry?.activity) || 0,
+            })),
+          );
+          return;
+        }
+        const code = typeof data.error === "string" ? data.error : undefined;
+        if (code === "auth_failed") forgetPassword(machine.id);
+        setListError(sshActionError(code));
+        setAskList(true);
+      } catch {
+        setListError("The server is not reachable.");
+        setAskList(true);
+      } finally {
+        setListing(false);
+      }
+    },
+    [machine, applyList],
+  );
+
+  const refresh = useCallback(
+    (ask: boolean) => {
+      const password = recallPassword(machine.id);
+      if (password) {
+        void listSessions(password);
+      } else if (ask) {
+        setListError(null);
+        setAskList(true);
+      }
+    },
+    [machine, listSessions],
+  );
+
+  useEffect(() => {
+    dropStoredTabs(machine);
+    setTabs([]);
+    setActive(null);
+    setRecent(recentSessions(machine));
     setLive(liveSessions(machine).map((name) => ({
       name,
       windows: 0,
@@ -175,12 +213,10 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
       created: 0,
       activity: 0,
     })));
+    setFresh(false);
     setReady(true);
-  }, [machine]);
-
-  useEffect(() => {
-    if (ready) writeTabs(machine, tabs, active);
-  }, [machine, ready, tabs, active]);
+    refresh(false);
+  }, [machine, refresh]);
 
   useEffect(() => {
     if (active !== null && !tabs.some((tab) => tab.id === active)) {
@@ -246,7 +282,11 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
   }
 
   function create() {
-    open(nextSessionName([...tabs.map((tab) => tab.session), ...recent]));
+    open(nextSessionName([
+      ...tabs.map((tab) => tab.session),
+      ...recent,
+      ...live.map((entry) => entry.name),
+    ]));
   }
 
   function forget(name: string) {
@@ -310,6 +350,7 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
           new Promise((resolve) => {
             if (prompt.attempt > 1) {
               answered.delete(machine.id);
+              forgetPassword(machine.id);
               fail("Wrong password.");
             }
             const known = prompt.attempt === 1 ? recallAnswers(machine.id, prompt) : null;
@@ -326,21 +367,7 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
             setHostKeys((current) => [...current, { id: askCounter, tab: tab.id, key, resolve }]);
           }),
         // what the machine itself reports, which beats what we remembered
-        tmux: (state) => {
-          setHasTmux(state.installed);
-          setLive(state.sessions);
-          storeLive(machine, state.sessions.map((entry) => entry.name));
-          // every session the machine already runs gets a tab, so the bar
-          // answers on its own whether a name opens something or starts it.
-          // The tab is listed, not connected: that still takes a click.
-          setTabs((current) => {
-            const known = new Set(current.map((tab) => tab.session));
-            const extra = state.sessions
-              .filter((entry) => !known.has(entry.name))
-              .map((entry) => newTab(entry.name, false));
-            return extra.length === 0 ? current : [...current, ...extra];
-          });
-        },
+        tmux: (state) => applyList(state.installed, state.sessions),
       });
 
       links.current.set(tab.id, link);
@@ -354,6 +381,9 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
     setPrompts(rest);
     if (answers) {
       answered.set(machine.id, { answers, shape: promptShape(first.prompt), at: Date.now() });
+      if (first.prompt.prompts.length === 1 && !first.prompt.prompts[0].echo) {
+        rememberPassword(machine.id, answers[0]);
+      }
     }
     first.resolve(answers);
   }
@@ -419,7 +449,9 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
             onClick={() => {
               if (!menu) {
                 setRecent(recentSessions(machine));
-                if (active) links.current.get(active)?.listSessions();
+                const link = active ? links.current.get(active) : undefined;
+                if (link) link.listSessions();
+                else refresh(false);
               }
               setMenu(!menu);
             }}
@@ -439,6 +471,9 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
                 recent={recent}
                 live={live}
                 hasTmux={hasTmux}
+                fresh={fresh}
+                listing={listing}
+                onRefresh={() => refresh(true)}
                 open={openNames}
                 onOpen={open}
                 onCreate={create}
@@ -502,6 +537,9 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
                 recent={recent}
                 live={live}
                 hasTmux={hasTmux}
+                fresh={fresh}
+                listing={listing}
+                onRefresh={() => refresh(true)}
                 open={openNames}
                 onOpen={open}
                 onCreate={create}
@@ -512,6 +550,16 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
         )}
       </div>
 
+      <PasswordDialog
+        open={askList}
+        machine={machine}
+        title={`Sessions on ${machine.name}`}
+        confirm="Show"
+        busy={listing}
+        error={listError}
+        onSubmit={(password) => void listSessions(password)}
+        onClose={() => setAskList(false)}
+      />
       <HostKeyDialog request={hostKeyAsk} machine={machine} onAnswer={answerHostKey} />
       <PromptDialog
         request={promptAsk}
@@ -529,8 +577,14 @@ export function TerminalWorkspace({ machine }: { machine: Machine }) {
       <Dialog open={closingTab !== null} title="Close this tab?" onClose={() => setClosing(null)}>
         <div className="flex flex-col gap-4">
           <p className="text-sm text-ui-fg-muted">
-            <span className="font-mono text-ui-fg">{closingTab?.session}</span> keeps running on{" "}
-            {machine.name}. You can open it again later.
+            {hasTmux ? (
+              <>
+                <span className="font-mono text-ui-fg">{closingTab?.session}</span> keeps running on{" "}
+                {machine.name}. You can open it again later.
+              </>
+            ) : (
+              <>The shell on {machine.name} ends, because tmux is not installed there.</>
+            )}
           </p>
           <div className="flex justify-end gap-2">
             <button type="button" autoFocus onClick={() => setClosing(null)} className={buttonClass}>

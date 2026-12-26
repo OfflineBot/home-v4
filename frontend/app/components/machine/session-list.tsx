@@ -7,6 +7,9 @@ type SessionListProps = {
   recent: string[];
   live: TmuxSession[];
   hasTmux: boolean;
+  fresh: boolean;
+  listing: boolean;
+  onRefresh: () => void;
   open: string[];
   onOpen: (name: string) => void;
   onCreate: () => void;
@@ -22,6 +25,9 @@ export function SessionList({
   recent,
   live,
   hasTmux,
+  fresh,
+  listing,
+  onRefresh,
   open,
   onOpen,
   onCreate,
@@ -68,16 +74,28 @@ export function SessionList({
       </form>
 
       <div className="border-t border-ui-border-soft" />
-      <p className="px-2 pt-1 text-xs font-medium tracking-wide text-ui-fg-faint uppercase">
-        On the machine
-      </p>
+      <div className="flex items-center justify-between gap-2 pr-1 pl-2">
+        <p className="pt-1 text-xs font-medium tracking-wide text-ui-fg-faint uppercase">
+          Running{!fresh && live.length > 0 ? " (last seen)" : ""}
+        </p>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={listing}
+          aria-label="Refresh sessions"
+          title="Refresh"
+          className="grid size-7 cursor-pointer place-items-center rounded-md text-ui-fg-muted outline-none hover:bg-ui-hover hover:text-ui-fg focus-visible:ring-2 focus-visible:ring-ui-ring disabled:cursor-default"
+        >
+          <Icon name="sync" className={`size-3.5 ${listing ? "animate-spin motion-reduce:animate-none" : ""}`} />
+        </button>
+      </div>
       {!hasTmux ? (
         <p className="px-2 pt-0.5 pb-1 text-xs text-ui-fg-muted">
-          No tmux there, so nothing survives a closed tab.
+          tmux is not installed there, so sessions end when the tab closes.
         </p>
       ) : live.length === 0 ? (
         <p className="px-2 pt-0.5 pb-1 text-xs text-ui-fg-muted">
-          None running. Connect once to see what tmux has.
+          {fresh ? "None running." : "Refresh to see what runs there."}
         </p>
       ) : (
         <ul className="flex max-h-64 flex-col overflow-y-auto">
