@@ -3,7 +3,6 @@ CREATE TABLE IF NOT EXISTS user_dhbw_account (
 	name       TEXT,
 	dualis     TEXT,
 	mail       TEXT,
-	moodle     TEXT,
 	updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

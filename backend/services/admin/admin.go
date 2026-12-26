@@ -37,7 +37,6 @@ type Connections struct {
 	Name      bool `json:"name"`
 	Dualis    bool `json:"dualis"`
 	Mail      bool `json:"mail"`
-	Moodle    bool `json:"moodle"`
 	Timetable bool `json:"timetable"`
 }
 
@@ -126,7 +125,6 @@ func Detail(name string) (*UserDetail, error) {
 		Name:      status.Name != nil,
 		Dualis:    status.Dualis,
 		Mail:      status.Mail,
-		Moodle:    status.Moodle,
 		Timetable: timetable != nil,
 	}
 	detail.DualisGuard = status.DualisGuard

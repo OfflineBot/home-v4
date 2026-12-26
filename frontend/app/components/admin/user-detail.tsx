@@ -18,7 +18,6 @@ const connectionLabels: [keyof AdminDetail["connections"], string][] = [
   ["name", "DHBW name"],
   ["dualis", "Dualis"],
   ["mail", "Mail"],
-  ["moodle", "Moodle"],
   ["timetable", "Timetable"],
 ];
 

@@ -141,7 +141,6 @@ func navState(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"grades":     can(access.Grades) && status.Dualis,
 		"mail":       can(access.Mail) && status.Mail,
-		"moodle":     can(access.Moodle) && status.Moodle,
 		"machine":    can(access.Machine) && len(machines) > 0,
 		"lights":     can(access.Lights),
 		"automation": can(access.Automation),

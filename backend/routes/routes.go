@@ -40,7 +40,6 @@ func CollectRoutes(r fiber.Router) {
 	// same access check, so the check is skipped for the socket itself
 	domainpage.MachineRouter(r.Group("/machine", skip.New(access.Require(access.Machine), isTerminalConnect)))
 	domainpage.GradesRouter(r.Group("/grades", access.Require(access.Grades)))
-	domainpage.MoodleRouter(r.Group("/moodle", access.Require(access.Moodle)))
 	domainpage.MailRouter(r.Group("/mail", access.Require(access.Mail)))
 	domainpage.CalendarRouter(r.Group("/calendar"))
 	domainpage.AutomationRouter(r.Group("/automation", access.Require(access.Automation)))

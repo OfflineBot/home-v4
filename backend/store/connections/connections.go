@@ -10,16 +10,15 @@ type DHBWAccount struct {
 	Name   *string `json:"name,omitempty"`
 	Dualis *string `json:"-"`
 	Mail   *string `json:"-"`
-	Moodle *string `json:"-"`
 }
 
 func DHBWAccountByUser(conn *sql.DB, userID int64) (*DHBWAccount, error) {
 	var acc DHBWAccount
 
 	err := conn.QueryRow(
-		"SELECT user_id, name, dualis, mail, moodle FROM user_dhbw_account WHERE user_id = ?",
+		"SELECT user_id, name, dualis, mail FROM user_dhbw_account WHERE user_id = ?",
 		userID,
-	).Scan(&acc.UserID, &acc.Name, &acc.Dualis, &acc.Mail, &acc.Moodle)
+	).Scan(&acc.UserID, &acc.Name, &acc.Dualis, &acc.Mail)
 	if err != nil {
 		return nil, err
 	}
@@ -37,10 +36,6 @@ func SetDualis(conn *sql.DB, userID int64, password *string) error {
 
 func SetMail(conn *sql.DB, userID int64, password *string) error {
 	return set(conn, userID, "mail", password)
-}
-
-func SetMoodle(conn *sql.DB, userID int64, password *string) error {
-	return set(conn, userID, "moodle", password)
 }
 
 func UsersWith(conn *sql.DB, column string) ([]int64, error) {
@@ -68,7 +63,7 @@ func UsersWith(conn *sql.DB, column string) ([]int64, error) {
 func ClearPasswords(conn *sql.DB, userID int64) error {
 	_, err := conn.Exec(`
 		UPDATE user_dhbw_account
-		SET dualis = NULL, mail = NULL, moodle = NULL, updated_at = datetime('now')
+		SET dualis = NULL, mail = NULL, updated_at = datetime('now')
 		WHERE user_id = ?`,
 		userID,
 	)

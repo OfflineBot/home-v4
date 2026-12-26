@@ -74,9 +74,9 @@ func TestAllowed(t *testing.T) {
 	}{
 		{user, Mail, true},
 		{user, Lights, true},
-		{user, Moodle, false},
+		{user, Grades, false},
 		{user, "calendar", true},
-		{admin, Moodle, true},
+		{admin, Grades, true},
 		{nil, Mail, false},
 	}
 	for _, c := range cases {
@@ -97,7 +97,7 @@ func TestAllowed(t *testing.T) {
 }
 
 func TestForModule(t *testing.T) {
-	for module, want := range map[string]string{"dualis": Grades, "moodle": Moodle, "mail": Mail, "timetable": ""} {
+	for module, want := range map[string]string{"dualis": Grades, "mail": Mail, "timetable": ""} {
 		if got := ForModule(module); got != want {
 			t.Errorf("ForModule(%s) = %q, want %q", module, got, want)
 		}

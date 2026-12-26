@@ -5,7 +5,6 @@ import { Toast } from "../toast";
 import { accentVars } from "../../lib/nav";
 import {
   gradesSeenCookie,
-  moodleSeenCookie,
   writeSeen,
   type Notice,
   type SeenSource,
@@ -16,7 +15,6 @@ export type MailSummary = { connected: boolean; unread: number | null };
 export type NoticeSummary = {
   items: Notice[];
   grades: SeenSource;
-  moodle: SeenSource;
 };
 
 const frameClass =
@@ -70,19 +68,14 @@ export function useSeenBaseline(notices: NoticeSummary) {
   useEffect(() => {
     if (notices.grades.baseline && notices.grades.keys.length > 0)
       writeSeen(notices.grades.keys, gradesSeenCookie);
-    if (notices.moodle.baseline && notices.moodle.keys.length > 0)
-      writeSeen(notices.moodle.keys, moodleSeenCookie);
-  }, [notices.grades.keys.join("."), notices.moodle.keys.join(".")]);
+  }, [notices.grades.keys.join(".")]);
 }
 
 export function NoticesTile({ notices }: { notices: NoticeSummary }) {
   const [cleared, setCleared] = useState(false);
 
-  function markSeen(source?: Notice["source"]) {
-    if (!source || source === "grades")
-      writeSeen(notices.grades.keys, gradesSeenCookie);
-    if (!source || source === "moodle")
-      writeSeen(notices.moodle.keys, moodleSeenCookie);
+  function markSeen() {
+    writeSeen(notices.grades.keys, gradesSeenCookie);
   }
 
   const items = cleared ? [] : notices.items;
@@ -113,7 +106,7 @@ export function NoticesTile({ notices }: { notices: NoticeSummary }) {
           <li key={notice.key}>
             <Link
               to={notice.href}
-              onClick={() => markSeen(notice.source)}
+              onClick={() => markSeen()}
               className={`flex items-center gap-3 rounded-lg px-2 py-1.5 ${linkClass}`}
             >
               <span className="min-w-0 flex-1">

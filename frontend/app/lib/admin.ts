@@ -23,7 +23,7 @@ export type AdminOverview = {
 
 export type AdminDetail = {
   user: Record<string, unknown>;
-  connections: { name: boolean; dualis: boolean; mail: boolean; moodle: boolean; timetable: boolean };
+  connections: { name: boolean; dualis: boolean; mail: boolean; timetable: boolean };
   dualis_guard: { failures: number; max_failures: number; locked: boolean; next_attempt_at: string | null } | null;
   sync: { job: string; running: boolean; success_at: string | null; error: string | null }[] | null;
   sessions: { created_at: string; expires_at: string }[] | null;
@@ -35,7 +35,6 @@ export type AdminDetail = {
 
 export const featureLabels: Record<string, string> = {
   grades: "Grades (Dualis)",
-  moodle: "Moodle",
   mail: "Mail",
   machine: "Machine",
   lights: "Lights",
@@ -44,8 +43,6 @@ export const featureLabels: Record<string, string> = {
 
 export const dataLabels: Record<string, string> = {
   grades: "Grades",
-  moodle_courses: "Moodle courses",
-  moodle_files: "Moodle files",
   mails: "Mails",
   mail_attachments: "Attachments",
   calendar_events: "Timetable events",

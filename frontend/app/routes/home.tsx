@@ -11,19 +11,15 @@ import {
   agendaDays,
   gradeColor,
   gradeNotices,
-  moodleKeys,
-  moodleSeenCookie,
   planDay,
   readSeen,
   type AgendaItem,
-  type MoodleCourseGrades,
   type Notice,
 } from "../lib/dashboard";
 import type { DHBWAccount } from "../lib/dhbw";
 import { formatGrade, type Semester } from "../lib/grades";
 import { listLights } from "../lib/light.server";
 import type { MailFolder } from "../lib/mail";
-import { courseName } from "../lib/moodle";
 import type { AppLink } from "../lib/links";
 import { homeItem } from "../lib/nav";
 import { requireToken } from "../lib/session";
@@ -71,13 +67,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     marks: "normal,important",
   });
 
-  const [eventsRes, categoriesRes, accountRes, foldersRes, gradesRes, moodleRes, lights, linksRes] = await Promise.all([
+  const [eventsRes, categoriesRes, accountRes, foldersRes, gradesRes, lights, linksRes] = await Promise.all([
     api(`/api/calendar/events?${range}`, { headers }),
     api("/api/calendar/categories", { headers }),
     api("/api/connections/dhbw", { headers }),
     api("/api/mail/folders", { headers }),
     api("/api/grades/list", { headers }),
-    api("/api/moodle/grades", { headers }),
     listLights(token),
     api("/api/links", { headers }),
   ]);
@@ -113,27 +108,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
   const dualis = gradeNotices(semesters);
   const dualisSeen = readSeen(cookie);
-  const moodle = moodleKeys((await json<{ courses?: MoodleCourseGrades[] | null }>(moodleRes, {})).courses ?? []);
-  const moodleSeen = readSeen(cookie, moodleSeenCookie);
 
   const items: Notice[] = [
     ...(dualisSeen ? dualis.filter((notice) => !dualisSeen.has(notice.key)) : []).map((notice) => ({
       key: notice.key,
-      source: "grades" as const,
       title: notice.name,
       detail: "Dualis",
       value: notice.grade === null ? "✓" : formatGrade(notice.grade),
       color: gradeColor(notice.grade),
       href: "/grades",
-    })),
-    ...(moodleSeen ? moodle.filter((entry) => !moodleSeen.has(entry.key)) : []).map((entry) => ({
-      key: entry.key,
-      source: "moodle" as const,
-      title: entry.grade.name,
-      detail: courseName(entry.course.fullname),
-      value: entry.grade.formatted || "✓",
-      color: "sky",
-      href: `/moodle/${entry.course.id}`,
     })),
   ];
 
@@ -148,7 +131,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     notices: {
       items,
       grades: { keys: dualis.map((notice) => notice.key), baseline: dualisSeen === null },
-      moodle: { keys: moodle.map((entry) => entry.key), baseline: moodleSeen === null },
     },
     lights,
     apps: (await json<{ links?: AppLink[] }>(linksRes, {})).links ?? [],

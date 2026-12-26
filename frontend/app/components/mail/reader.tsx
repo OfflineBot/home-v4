@@ -3,7 +3,7 @@ import { Link, useRevalidator } from "react-router";
 import { Placeholder } from "../block";
 import { Icon } from "../icons";
 import { adaptFrame } from "./frame";
-import { formatSize } from "../../lib/moodle";
+import { formatSize } from "../../lib/format";
 import {
   formatReceivedLong,
   mailFrame,

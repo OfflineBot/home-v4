@@ -53,13 +53,6 @@ const paths: Record<string, ReactNode> = {
       <path d="m3.5 7.5 8.5 5.5 8.5-5.5" />
     </>
   ),
-  moodle: (
-    <>
-      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z" />
-      <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
-      <path d="M9 7.5h6" />
-    </>
-  ),
   pages: (
     <>
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />

@@ -5,7 +5,6 @@ const screens = [
   { name: "Grades", value: "/grades" },
   { name: "Mail", value: "/mail" },
   { name: "Calendar", value: "/calendar" },
-  { name: "Moodle", value: "/moodle" },
   { name: "Lights", value: "/lights" },
   { name: "Machine", value: "/machine" },
   { name: "Apps", value: "/apps" },

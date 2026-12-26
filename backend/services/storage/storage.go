@@ -104,6 +104,25 @@ func RemoveUser(userID int64) error {
 	return root.RemoveAll(strconv.FormatInt(userID, 10))
 }
 
+// RemoveArea deletes the area from every user's directory.
+func RemoveArea(area string) error {
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return err
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		if err := root.RemoveAll(path.Join(entry.Name(), area)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func Usage(userID int64) (int64, error) {
 	return dirSize(strconv.FormatInt(userID, 10))
 }

@@ -6,7 +6,7 @@ import { Page } from "../components/page";
 import { primaryButtonClass } from "../components/setting-row";
 import { api } from "../lib/api";
 import type { AppLink } from "../lib/links";
-import { formatSize } from "../lib/moodle";
+import { formatSize } from "../lib/format";
 import { navColor } from "../lib/nav";
 import { requireToken } from "../lib/session";
 

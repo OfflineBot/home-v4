@@ -17,7 +17,6 @@ export type SyncJob = {
 export const syncLabels: Record<string, string> = {
   dualis: "Dualis",
   mail: "Email",
-  moodle: "Moodle",
   timetable: "Timetable",
 };
 

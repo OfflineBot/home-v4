@@ -197,7 +197,7 @@ feature it answers `403` with `{"error":"feature_disabled","feature":"..."}`, an
 ## Access
 
 What a user may use besides the calendar and the apps page is up to an admin:
-`grades`, `moodle`, `mail`, `machine`, `lights` and `automation`, stored in
+`grades`, `mail`, `machine`, `lights` and `automation`, stored in
 `user_features` and set with `POST /api/admin/users/features`
 (`{"name":"...","features":["mail"]}`). Admins may use everything.
 
@@ -267,13 +267,13 @@ admin. Only `http` and `https` addresses are taken, so a link never runs script 
 page that shows it.
 
 `GET /api/nav` tells the sidebar what the account has set up, so it only offers pages
-that can show something: `grades`, `mail` and `moodle` follow the DHBW passwords that are
+that can show something: `grades` and `mail` follow the DHBW passwords that are
 stored, `machine` is true once there is a machine and `apps` once there is a link the user
 may see. Calendar, automation and lights are always there.
 
 | Method and path | Needs | Body | Answers |
 | --- | --- | --- | --- |
-| `GET /api/nav` | session | - | `200` `{grades, mail, moodle, machine, apps}` |
+| `GET /api/nav` | session | - | `200` `{grades, mail, machine, apps}` |
 | `GET /api/links` | session | - | `200` `{links}` |
 | `GET /api/admin/links` | admin | - | `200` `{links, colors}` |
 | `POST /api/admin/links/create` | admin | `name`, `url`, `description`, `color`, `admin_only`, `position` | `201` the link, `400`, `409` |

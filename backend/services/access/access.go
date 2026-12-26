@@ -18,7 +18,6 @@ var Schema string
 
 const (
 	Grades     = "grades"
-	Moodle     = "moodle"
 	Mail       = "mail"
 	Machine    = "machine"
 	Lights     = "lights"
@@ -27,7 +26,7 @@ const (
 
 // Features are the parts an admin can switch per user, in the order the
 // admin page lists them. The calendar and the apps page are always there.
-var Features = []string{Grades, Moodle, Mail, Machine, Lights, Automation}
+var Features = []string{Grades, Mail, Machine, Lights, Automation}
 
 var ErrUnknownFeature = errors.New("unknown feature")
 
@@ -37,8 +36,6 @@ func ForModule(name string) string {
 	switch name {
 	case "dualis", "grades":
 		return Grades
-	case "moodle":
-		return Moodle
 	case "mail":
 		return Mail
 	}

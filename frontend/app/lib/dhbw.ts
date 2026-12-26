@@ -1,4 +1,4 @@
-export type DHBWModule = "dualis" | "mail" | "moodle";
+export type DHBWModule = "dualis" | "mail";
 
 export type DualisGuard = {
   failures: number;
@@ -22,7 +22,6 @@ export type DHBWResult = {
 export const dhbwModules: { name: DHBWModule; label: string; feature: string }[] = [
   { name: "dualis", label: "Dualis", feature: "grades" },
   { name: "mail", label: "Email", feature: "mail" },
-  { name: "moodle", label: "Moodle", feature: "moodle" },
 ];
 
 export function isDHBWModule(value: string): value is DHBWModule {

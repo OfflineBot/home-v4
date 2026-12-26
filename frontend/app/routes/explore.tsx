@@ -5,7 +5,7 @@ import { Block, Stack } from "../components/block";
 import { Icon } from "../components/icons";
 import { primaryButtonClass } from "../components/setting-row";
 import { api } from "../lib/api";
-import { formatSize } from "../lib/moodle";
+import { formatSize } from "../lib/format";
 import { releaseLink, type ReleaseFile } from "../components/admin/releases";
 import { accentVars } from "../lib/nav";
 

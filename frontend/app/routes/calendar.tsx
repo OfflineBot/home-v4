@@ -32,7 +32,6 @@ import {
   type EventDraft,
   type EventMark,
 } from "../lib/calendar-events";
-import type { CourseRef, MoodleCourse } from "../lib/moodle";
 import { navColor } from "../lib/nav";
 import { requireToken } from "../lib/session";
 
@@ -48,24 +47,12 @@ export function meta() {
 export async function loader({ request }: Route.LoaderArgs) {
   const token = await requireToken(request);
   const headers = { Authorization: `Bearer ${token}` };
-  const [res, moodle] = await Promise.all([
-    api("/api/calendar/categories", { headers }),
-    api("/api/moodle/courses", { headers }),
-  ]);
+  const res = await api("/api/calendar/categories", { headers });
   const categories: CalendarCategory[] = res.ok
     ? ((await res.json()).categories ?? [])
     : [];
-  const courses: CourseRef[] = moodle.ok
-    ? (((await moodle.json()).courses ?? []) as MoodleCourse[]).map(
-        (course) => ({
-          id: course.id,
-          fullname: course.fullname,
-          semester: course.placement?.semester ?? course.semester_number,
-        }),
-      )
-    : [];
 
-  return { ...calendarState(new URL(request.url)), categories, courses };
+  return { ...calendarState(new URL(request.url)), categories };
 }
 
 export default function Calendar({ loaderData }: Route.ComponentProps) {
@@ -328,7 +315,6 @@ export default function Calendar({ loaderData }: Route.ComponentProps) {
       <EventDialog
         draft={draft}
         categories={categories}
-        courses={loaderData.courses}
         onClose={() => setDraft(null)}
         onSave={saveEvent}
         onDelete={deleteEvent}

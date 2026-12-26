@@ -1,9 +1,7 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { useState } from "react";
 import { Badge } from "../block";
 import { DatePicker } from "../date-picker";
 import { Dialog } from "../dialog";
-import { Icon } from "../icons";
 import {
   Field,
   buttonClass,
@@ -25,13 +23,11 @@ import {
   type EventMark,
   type EventRepeat,
 } from "../../lib/calendar-events";
-import { matchCourse, type CourseRef } from "../../lib/moodle";
 import { accentVars } from "../../lib/nav";
 
 type EventDialogProps = {
   draft: EventDraft | null;
   categories: CalendarCategory[];
-  courses: CourseRef[];
   onClose: () => void;
   onSave: (draft: EventDraft) => Promise<void>;
   onDelete: (id: string, series?: boolean) => Promise<void>;
@@ -48,7 +44,6 @@ function hourAfter(time: string) {
 export function EventDialog({
   draft,
   categories,
-  courses,
   onClose,
   onSave,
   onDelete,
@@ -75,7 +70,6 @@ export function EventDialog({
             categories={categories.filter((entry) =>
               draft.categoryIds.includes(entry.id),
             )}
-            courses={courses}
             onMark={onMark}
           />
         ) : (
@@ -135,23 +129,17 @@ function MarkPicker({ value, onChange, disabled }: MarkPickerProps) {
 type TimetableDetailsProps = {
   event: CalendarEvent;
   categories: CalendarCategory[];
-  courses: CourseRef[];
   onMark: (event: CalendarEvent, mark: EventMark) => Promise<void>;
 };
 
 function TimetableDetails({
   event,
   categories,
-  courses,
   onMark,
 }: TimetableDetailsProps) {
   const [mark, setMark] = useState(event.mark);
   const [busy, setBusy] = useState(false);
   const day = parseDay(event.start.slice(0, 10));
-  const course = useMemo(
-    () => matchCourse(event.title, courses),
-    [event.title, courses],
-  );
 
   async function change(next: EventMark) {
     setMark(next);
@@ -207,16 +195,6 @@ function TimetableDetails({
           </div>
         )}
       </dl>
-
-      {course && (
-        <Link
-          to={`/moodle/${course.id}`}
-          className={`${buttonClass} inline-flex w-fit items-center gap-1.5`}
-        >
-          <Icon name="moodle" className="size-4" />
-          Open in Moodle
-        </Link>
-      )}
 
       <MarkPicker value={mark} onChange={change} disabled={busy} />
 

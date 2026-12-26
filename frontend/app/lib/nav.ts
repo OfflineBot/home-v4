@@ -14,7 +14,6 @@ export const navItems: NavItem[] = [
   { slug: "lights", label: "Lights", color: "pink" },
   { slug: "machine", label: "Machine", color: "red" },
   { slug: "mail", label: "Mail", color: "teal" },
-  { slug: "moodle", label: "Moodle", color: "sky" },
 ];
 
 // What the account has set up, as /api/nav reports it. A page that depends on
@@ -23,7 +22,6 @@ export const navItems: NavItem[] = [
 export type NavState = {
   grades: boolean;
   mail: boolean;
-  moodle: boolean;
   machine: boolean;
   lights: boolean;
   automation: boolean;
@@ -38,7 +36,6 @@ const conditional: Partial<Record<string, keyof NavState>> = {
   grades: "grades",
   lights: "lights",
   mail: "mail",
-  moodle: "moodle",
   machine: "machine",
 };
 
@@ -49,7 +46,6 @@ const pageFeatures: Record<string, string> = {
   lights: "lights",
   machine: "machine",
   mail: "mail",
-  moodle: "moodle",
 };
 
 // Without an answer about features nothing is hidden: the API still refuses

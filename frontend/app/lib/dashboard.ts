@@ -24,11 +24,9 @@ export type GradeNotice = {
 };
 
 export const gradesSeenCookie = "grades_seen";
-export const moodleSeenCookie = "moodle_seen";
 
 export type Notice = {
   key: string;
-  source: "grades" | "moodle";
   title: string;
   detail: string;
   value: string;
@@ -38,11 +36,6 @@ export type Notice = {
 
 export type SeenSource = { keys: string[]; baseline: boolean };
 
-export type MoodleCourseGrades = {
-  id: number;
-  fullname: string;
-  grades?: { id: number; name: string; item_type: string; grade: number | null; formatted: string }[] | null;
-};
 export const agendaDays = 30;
 
 const minuteMs = 60_000;
@@ -192,20 +185,6 @@ export function writeSeen(keys: string[], name = gradesSeenCookie) {
   const value = [...new Set(keys)].slice(-maxSeenKeys).join(".");
   if (value === "") return;
   document.cookie = `${name}=${value}; path=/; max-age=${cookieMaxAge}; samesite=lax`;
-}
-
-const aggregateItems = new Set(["course", "category"]);
-
-export function moodleKeys(courses: MoodleCourseGrades[]) {
-  return courses.flatMap((course) =>
-    (course.grades ?? [])
-      .filter((grade) => grade.grade !== null && !aggregateItems.has(grade.item_type))
-      .map((grade) => ({
-        key: hash(`m:${course.id}:${grade.id}:${grade.formatted}`),
-        course,
-        grade,
-      })),
-  );
 }
 
 export function gradeColor(grade: number | null) {

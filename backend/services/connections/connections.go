@@ -18,7 +18,6 @@ import (
 	store "home-v4/backend/store/connections"
 	"home-v4/libs/dualis"
 	"home-v4/libs/email"
-	"home-v4/libs/moodle"
 )
 
 type DHBWAccount = store.DHBWAccount
@@ -28,10 +27,9 @@ type Module string
 const (
 	Dualis Module = "dualis"
 	Mail   Module = "mail"
-	Moodle Module = "moodle"
 )
 
-var Modules = []Module{Dualis, Mail, Moodle}
+var Modules = []Module{Dualis, Mail}
 
 type Credentials struct {
 	Username string
@@ -42,7 +40,6 @@ type Status struct {
 	Name        *string           `json:"name"`
 	Dualis      bool              `json:"dualis"`
 	Mail        bool              `json:"mail"`
-	Moodle      bool              `json:"moodle"`
 	Logins      map[Module]string `json:"logins"`
 	DualisGuard *Guard            `json:"dualis_guard"`
 }
@@ -61,7 +58,6 @@ func (e *ModuleError) Unwrap() error {
 }
 
 var (
-	MoodleURL  = "https://elearning.dhbw-ravensburg.de"
 	MailServer = "webmail.dhbw-ravensburg.de"
 )
 
@@ -130,8 +126,6 @@ func (m Module) Username(name string) (string, error) {
 		return name + dualisSuffix, nil
 	case Mail:
 		return mailPrefix + name, nil
-	case Moodle:
-		return name, nil
 	}
 
 	return "", ErrUnknownModule
@@ -167,7 +161,6 @@ func StatusByUser(userID int64) (*Status, error) {
 	status.Name = acc.Name
 	status.Dualis = acc.Dualis != nil
 	status.Mail = acc.Mail != nil
-	status.Moodle = acc.Moodle != nil
 
 	if acc.Name != nil {
 		for _, module := range Modules {
@@ -269,9 +262,7 @@ func ErrorCode(err error) string {
 	case errors.Is(err, ErrDualisBackoff):
 		return "backoff"
 	case errors.Is(err, dualis.ErrAuthFailed),
-		errors.Is(err, email.ErrAuthFailed),
-		errors.Is(err, moodle.ErrInvalidLogin),
-		errors.Is(err, moodle.ErrAuthFailed):
+		errors.Is(err, email.ErrAuthFailed):
 		return "login_failed"
 	case errors.As(err, &netErr):
 		return "unreachable"
@@ -319,20 +310,6 @@ func DualisSession(userID int64) (*dualis.Session, error) {
 	return dualisLogin(userID, creds.Username, creds.Password, true)
 }
 
-func MoodleToken(userID int64) (string, error) {
-	creds, err := Login(userID, Moodle)
-	if err != nil {
-		return "", err
-	}
-
-	pair, err := moodle.GetToken(MoodleURL, creds.Username, creds.Password)
-	if err != nil {
-		return "", err
-	}
-
-	return pair.Token, nil
-}
-
 func verify(userID int64, module Module, username, password string) error {
 	var err, rejected error
 
@@ -343,9 +320,6 @@ func verify(userID int64, module Module, username, password string) error {
 	case Mail:
 		_, err = email.TestConnection(MailServer, username, password)
 		rejected = email.ErrAuthFailed
-	case Moodle:
-		_, err = moodle.GetToken(MoodleURL, username, password)
-		rejected = moodle.ErrInvalidLogin
 	default:
 		return ErrUnknownModule
 	}
@@ -422,8 +396,6 @@ func setter(module Module) (func(*sql.DB, int64, *string) error, error) {
 		return store.SetDualis, nil
 	case Mail:
 		return store.SetMail, nil
-	case Moodle:
-		return store.SetMoodle, nil
 	}
 
 	return nil, ErrUnknownModule
@@ -435,8 +407,6 @@ func storedPassword(acc *DHBWAccount, module Module) (*string, error) {
 		return acc.Dualis, nil
 	case Mail:
 		return acc.Mail, nil
-	case Moodle:
-		return acc.Moodle, nil
 	}
 
 	return nil, ErrUnknownModule

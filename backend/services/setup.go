@@ -13,7 +13,6 @@ import (
 	"home-v4/backend/services/domain_page/links"
 	"home-v4/backend/services/domain_page/machine"
 	"home-v4/backend/services/domain_page/mail"
-	"home-v4/backend/services/domain_page/moodle"
 	"home-v4/backend/services/domain_page/notify"
 	"home-v4/backend/services/domain_page/releases"
 	"home-v4/backend/services/storage"
@@ -25,7 +24,6 @@ import (
 func Setup() error {
 	db.AddSchema("machine/schema.sql", machine.Schema)
 	db.AddSchema("grades/schema.sql", grades.Schema)
-	db.AddSchema("moodle/schema.sql", moodle.Schema)
 	db.AddSchema("mail/schema.sql", mail.Schema)
 	db.AddSchema("calendar/schema.sql", calendar.Schema)
 	db.AddSchema("syncer/schema.sql", syncer.Schema)
@@ -50,6 +48,10 @@ func Setup() error {
 
 	if err := storage.Setup(); err != nil {
 		return fmt.Errorf("storage setup: %w", err)
+	}
+
+	if err := removeMoodle(); err != nil {
+		return fmt.Errorf("moodle removal: %w", err)
 	}
 
 	if err := auth.Setup(); err != nil {
@@ -80,7 +82,6 @@ func registerSyncJobs() {
 	}{
 		{connections.Dualis, time.Hour, grades.Sync, connections.DualisReady},
 		{connections.Mail, 15 * time.Minute, mail.Sync, nil},
-		{connections.Moodle, 2 * time.Hour, moodle.Sync, nil},
 	}
 
 	for _, job := range jobs {
